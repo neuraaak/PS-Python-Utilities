@@ -76,7 +76,7 @@ jobs:
 
       # --unreleased --tag: the commits since the previous tag, rendered as if
       # already tagged vX.Y.Z (the tag does not exist yet at this point).
-      - name: Generate release notes
+      - name: Generate changelog
         if: steps.gate.outputs.tag_action != 'skip'
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
@@ -128,7 +128,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: Dispatch publish
+    name: Publish (PSGallery)
     needs: tag-sync
     if: needs.tag-sync.outputs.tag_action != 'skip'
     runs-on: ubuntu-24.04

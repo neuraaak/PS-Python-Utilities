@@ -23,7 +23,7 @@ concurrency:
 jobs:
   test:
     name: Tests (${{ matrix.name }})
-    runs-on: windows-latest
+    runs-on: windows-2025
     strategy:
       fail-fast: false
       matrix:
@@ -39,13 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check UTF-8 BOM
-        run: ./scripts/Invoke-Check.ps1 -Task Encoding
+      - run: ./scripts/Invoke-Check.ps1 -Task Encoding
 
-      - name: Check version consistency
-        run: ./scripts/Invoke-Check.ps1 -Task Version
+      - run: ./scripts/Invoke-Check.ps1 -Task Version
 
-      - name: Install Pester and PSScriptAnalyzer
+      - name: Configure PowerShell modules
         run: |
           if ($PSVersionTable.PSVersion.Major -lt 6) {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -54,21 +52,18 @@ jobs:
           Install-Module Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser -SkipPublisherCheck
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
 
-      - name: PSScriptAnalyzer
-        run: ./scripts/Invoke-Check.ps1 -Task Lint
+      - run: ./scripts/Invoke-Check.ps1 -Task Lint
 
-      - name: Pester
-        run: ./scripts/Invoke-Check.ps1 -Task Test
+      - run: ./scripts/Invoke-Check.ps1 -Task Test
 
   # Same build as 03-publish: a package that does not install must fail here,
   # not after the version tag has been pushed.
-  package:
-    name: Package
-    runs-on: windows-latest
+  build:
+    name: Build package
+    runs-on: windows-2025
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Build and verify package
+      - run: ./scripts/Build-Package.ps1
         shell: pwsh
-        run: ./scripts/Build-Package.ps1

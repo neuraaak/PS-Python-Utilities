@@ -37,7 +37,7 @@ env:
 jobs:
   validate:
     name: Validate & build
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 20
     permissions:
       contents: read
@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Verify the dispatched commit
+      - name: Verify dispatched commit
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
@@ -74,7 +74,7 @@ jobs:
 
       # A release must be built from the very commit its tag names. Recovery
       # therefore dispatches from the tag itself (see README).
-      - name: Verify the run was dispatched from the version tag
+      - name: Verify dispatch ref is the version tag
         if: inputs.tag_action == 'create'
         env:
           TAG: v${{ steps.version.outputs.version }}
@@ -84,7 +84,7 @@ jobs:
             exit 1
           }
 
-      - name: Install Pester and PSScriptAnalyzer
+      - name: Configure PowerShell modules (PowerShell 7)
         shell: pwsh
         run: |
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
@@ -93,12 +93,11 @@ jobs:
 
       # Revalidate every dispatch, including manual recovery. Never trust an
       # input claiming CI passed to bypass the quality gate.
-      - name: Verify the dispatch gate passes
+      - run: ./scripts/Invoke-Check.ps1
         shell: pwsh
-        run: ./scripts/Invoke-Check.ps1
 
       # The module also targets Windows PowerShell 5.1: replay the gate there.
-      - name: Install Pester and PSScriptAnalyzer (Windows PowerShell 5.1)
+      - name: Configure PowerShell modules (Windows PowerShell 5.1)
         shell: powershell
         run: |
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -106,12 +105,10 @@ jobs:
           Install-Module Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser -SkipPublisherCheck
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
 
-      - name: Verify the dispatch gate passes (Windows PowerShell 5.1)
+      - run: ./scripts/Invoke-Check.ps1
         shell: powershell
-        run: ./scripts/Invoke-Check.ps1
 
-      - name: Build and verify package
-        run: ./scripts/Build-Package.ps1
+      - run: ./scripts/Build-Package.ps1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,7 +121,7 @@ jobs:
     name: Publish (PSGallery)
     needs: validate
     if: inputs.tag_action == 'create'
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: write # attach the package to the GitHub Release
@@ -145,7 +142,7 @@ jobs:
 
       # Replay-safe: a version already on the Gallery is skipped, so a failed
       # release upload can be recovered by dispatching 03 again.
-      - name: Publish to the PowerShell Gallery
+      - name: Publish (API key)
         env:
           PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
         run: |
@@ -162,7 +159,7 @@ jobs:
           $package = "dist/$env:MODULE_NAME.$env:VERSION.nupkg"
           Publish-PSResource -NupkgPath (Resolve-Path $package).Path -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY
 
-      - name: Attach the package to the GitHub Release
+      - name: Create release asset
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
