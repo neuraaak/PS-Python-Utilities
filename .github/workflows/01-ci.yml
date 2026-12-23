@@ -1,0 +1,74 @@
+name: 01 · CI
+
+# Quality gate. Runs on PRs, and as the release gate via workflow_call from
+# 02-tag-sync (no bare `push` trigger -> one CI run per change, no double runs).
+# The checks live in scripts/Invoke-Check.ps1, so a local run is the same gate.
+#
+# Windows only: the module drives cmd.exe and <venv>\Scripts. Both engines it
+# supports run the full gate.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests (${{ matrix.name }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows PowerShell 5.1
+            shell: powershell
+          - name: PowerShell 7
+            shell: pwsh
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check UTF-8 BOM
+        run: ./scripts/Invoke-Check.ps1 -Task Encoding
+
+      - name: Check version consistency
+        run: ./scripts/Invoke-Check.ps1 -Task Version
+
+      - name: Install Pester and PSScriptAnalyzer
+        run: |
+          if ($PSVersionTable.PSVersion.Major -lt 6) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+          }
+          Install-Module Pester -MinimumVersion 5.5.0 -Force -Scope CurrentUser -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
+
+      - name: PSScriptAnalyzer
+        run: ./scripts/Invoke-Check.ps1 -Task Lint
+
+      - name: Pester
+        run: ./scripts/Invoke-Check.ps1 -Task Test
+
+  # Same build as 03-publish: a package that does not install must fail here,
+  # not after the version tag has been pushed.
+  package:
+    name: Package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and verify package
+        shell: pwsh
+        run: ./scripts/Build-Package.ps1

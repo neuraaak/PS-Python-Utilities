@@ -1,0 +1,12 @@
+# Same rules as the other neuraaak libraries, minus the MkDocs exceptions.
+default: true
+
+# Badge lines and table cells exceed 80 characters by design.
+MD013: false
+
+# Keep a Changelog repeats "Ajouté" / "Corrigé" under every version.
+MD024:
+  siblings_only: true
+
+# Compact and aligned tables coexist.
+MD060: false
