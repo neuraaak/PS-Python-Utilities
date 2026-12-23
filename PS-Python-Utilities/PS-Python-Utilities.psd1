@@ -4,7 +4,7 @@
 
     # Version number of this module. Single source of truth: bump it with
     # scripts/Update-Version.ps1.
-    ModuleVersion        = '0.1.0'
+    ModuleVersion        = '0.1.1'
 
     # ID used to uniquely identify this module
     GUID                 = '2b0d8490-9444-4055-86d5-65335b4dc785'
@@ -74,6 +74,10 @@
             LicenseUri   = 'https://github.com/neuraaak/PS-Python-Utilities/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/neuraaak/PS-Python-Utilities'
             ReleaseNotes = @'
+0.1.1
+- All texts are now in English: help, messages and release notes, including the
+  console message shown by Invoke-CommandPool -ShowWindow when a job fails.
+
 0.1.0
 - First release: Python project detection, virtual environment creation and
   update (uv, falling back to venv/pip), builds through build.py.

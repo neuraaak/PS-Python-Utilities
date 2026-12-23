@@ -7,6 +7,8 @@ the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-23
+
 ### Changed
 
 - `Invoke-CommandPool -ShowWindow`: the message shown in the console of a failed
