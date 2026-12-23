@@ -12,7 +12,7 @@ comprise. Seul le propriétaire du dépôt peut pousser directement sur `main`.
    (Windows PowerShell 5.1 et PowerShell 7) :
 
    ```powershell
-   Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+   Install-Module Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Scope CurrentUser -Force -SkipPublisherCheck
    Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
    ```
 
