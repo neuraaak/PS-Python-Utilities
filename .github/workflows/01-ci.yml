@@ -4,8 +4,9 @@ name: 01 · CI
 # 02-tag-sync (no bare `push` trigger -> one CI run per change, no double runs).
 # The checks live in scripts/Invoke-Check.ps1, so a local run is the same gate.
 #
-# Windows only: the module drives cmd.exe and <venv>\Scripts. Both engines it
-# supports run the full gate.
+# The module is Windows only: it drives cmd.exe and <venv>\Scripts. Both engines
+# it supports run the full gate there. The Ubuntu cell skips the cases that need
+# cmd.exe: it covers import, detection and validation, not Linux support.
 
 on:
   pull_request:
@@ -58,14 +59,19 @@ jobs:
   # failure would let a PR merge untested.
   test:
     name: Tests (${{ matrix.name }})
-    runs-on: windows-2025
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Windows PowerShell 5.1
+            os: windows-2025
             shell: powershell
           - name: PowerShell 7
+            os: windows-2025
+            shell: pwsh
+          - name: Ubuntu, PowerShell 7
+            os: ubuntu-24.04
             shell: pwsh
     timeout-minutes: 15
     defaults:

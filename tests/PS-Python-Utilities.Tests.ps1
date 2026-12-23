@@ -7,12 +7,17 @@
     ni de l'un ni de l'autre. Seul Invoke-CommandPool lance de vrais process,
     des commandes cmd.exe triviales.
 
+    Le module ne vise que Windows. Ailleurs, les cas qui dependent de cmd.exe
+    ou de .venv\Scripts sont sautes : un passage vert sous Linux ne couvre que
+    l'import, la detection et les validations.
+
         Invoke-Pester -Path ./tests -Output Detailed
 #>
 
 #Requires -Version 5.1
 
 BeforeDiscovery {
+    $script:OnWindows = $PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows
     $script:Exports = @(
         'Get-PythonProjectFile', 'Get-RequirementsFile', 'Get-PythonBuildScriptFile',
         'Test-ValidVirtualEnvironment',
@@ -107,7 +112,7 @@ Describe 'Detection de projet' {
         Test-ValidVirtualEnvironment -ProjectFolder $path | Should -BeTrue
     }
 
-    It 'Get-VirtualEnvironmentInfo et Get-PythonBuildInfo decrivent le projet' {
+    It 'Get-VirtualEnvironmentInfo et Get-PythonBuildInfo decrivent le projet' -Skip:(-not $script:OnWindows) {
         $path = New-FakeProject -Name 'detect-info'
         (Get-VirtualEnvironmentInfo -FolderPath $path).PythonExecutable | Should -Match '\\Scripts\\python\.exe$'
         (Get-PythonBuildInfo -FolderPath $path).HasVenv | Should -BeTrue
@@ -225,7 +230,7 @@ Describe 'Echecs sans execution' {
     }
 }
 
-Describe 'Planification' {
+Describe 'Planification' -Skip:(-not $script:OnWindows) {
     Context 'uv disponible' {
         BeforeAll {
             Mock -ModuleName PS-Python-Utilities Test-UvAvailable { $true }
@@ -295,7 +300,7 @@ Describe 'Planification' {
     }
 }
 
-Describe 'Invoke-CommandPool' {
+Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
     It 'une liste vide ne renvoie rien' {
         @(Invoke-CommandPool -Jobs @() -MaxConcurrency 2).Count | Should -Be 0
     }
