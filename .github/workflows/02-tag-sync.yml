@@ -1,0 +1,159 @@
+name: 02 · Tag Sync
+
+# CI gate -> immutable tag + GitHub Release -> dispatch 03 as a separate run.
+# GITHUB_TOKEN tag pushes do not trigger workflows, but workflow_dispatch does.
+# 03 owns the package build and the PowerShell Gallery upload.
+#
+# Version source of truth: ModuleVersion in
+# PS-Python-Utilities/PS-Python-Utilities.psd1 (single manifest). Bump it with
+# scripts/Update-Version.ps1; a merge that keeps the version shows `skip` and
+# releases nothing.
+#
+# Recovery steps are in .github/workflows/README.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # run from any branch to exercise preview mode
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag-sync-${{ github.ref }}
+  cancel-in-progress: false # never interrupt an in-flight release
+
+jobs:
+  ci:
+    name: CI gate
+    uses: ./.github/workflows/01-ci.yml
+
+  tag-sync:
+    name: Tag sync
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the tag and create the release
+    outputs:
+      tag_action: ${{ steps.gate.outputs.tag_action }}
+      version: ${{ steps.version.outputs.version }}
+      tag_name: ${{ steps.gate.outputs.tag_name }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history: need every tag for the gate and git-cliff
+
+      - name: Resolve version
+        id: version
+        run: |
+          VERSION=$(sed -n "s/^[[:space:]]*ModuleVersion[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" PS-Python-Utilities/PS-Python-Utilities.psd1 | head -n 1)
+          if ! printf '%s' "$VERSION" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::ModuleVersion missing or not X.Y.Z in PS-Python-Utilities/PS-Python-Utilities.psd1: '$VERSION'"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+
+      - name: Determine tag action
+        id: gate
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          TAG_NAME="v$VERSION"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "tag_action=preview" >> "$GITHUB_OUTPUT"
+            echo "Off main -> preview (dry-run, nothing mutating)"
+          elif git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
+            echo "tag_action=skip" >> "$GITHUB_OUTPUT"
+            echo "$TAG_NAME already exists -> skip (already released)"
+          else
+            echo "tag_action=create" >> "$GITHUB_OUTPUT"
+            echo "New version -> create $TAG_NAME"
+          fi
+
+      # --unreleased --tag: the commits since the previous tag, rendered as if
+      # already tagged vX.Y.Z (the tag does not exist yet at this point).
+      - name: Generate changelog
+        if: steps.gate.outputs.tag_action != 'skip'
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --unreleased --tag ${{ steps.gate.outputs.tag_name }} --strip all
+        env:
+          OUTPUT: RELEASE_NOTES.md
+
+      - name: Configure git
+        if: steps.gate.outputs.tag_action == 'create'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create tag & GitHub Release
+        if: steps.gate.outputs.tag_action == 'create'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.gate.outputs.tag_name }}
+        run: |
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "No conventional commit since the previous tag." > RELEASE_NOTES.md
+          fi
+          git tag -a "$TAG_NAME" -m "PS-Python-Utilities $TAG_NAME" # immutable: never force-pushed
+          git push origin "refs/tags/$TAG_NAME"
+          gh release create "$TAG_NAME" \
+            --verify-tag \
+            --title "PS-Python-Utilities $TAG_NAME" \
+            --notes-file RELEASE_NOTES.md
+          echo "Tag and release published: $TAG_NAME"
+
+      - name: Summary
+        env:
+          TAG_ACTION: ${{ steps.gate.outputs.tag_action }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG_NAME: ${{ steps.gate.outputs.tag_name }}
+        run: |
+          {
+            echo "## Tag Sync"
+            echo "- **Action**: $TAG_ACTION"
+            echo "- **Version**: $VERSION"
+            echo "- **Tag**: $TAG_NAME"
+            if [ -s RELEASE_NOTES.md ]; then
+              echo
+              echo "### Release notes"
+              echo
+              cat RELEASE_NOTES.md
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish (PSGallery)
+    needs: tag-sync
+    if: needs.tag-sync.outputs.tag_action != 'skip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch 03 with the automatically supplied GITHUB_TOKEN
+    steps:
+      - name: Create publish workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_ACTION: ${{ needs.tag-sync.outputs.tag_action }}
+          VERSION: ${{ needs.tag-sync.outputs.version }}
+          TAG_NAME: ${{ needs.tag-sync.outputs.tag_name }}
+          SOURCE_REF: ${{ github.ref_name }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          if [ "$TAG_ACTION" = "create" ]; then
+            TARGET_REF="$TAG_NAME"
+          else
+            TARGET_REF="$SOURCE_REF"
+          fi
+          gh workflow run 03-publish.yml --repo "$GH_REPO" --ref "$TARGET_REF" \
+            -f tag_action="$TAG_ACTION" -f version="$VERSION" -f expected_sha="$EXPECTED_SHA"
+          {
+            echo "### Publish workflow dispatched"
+            echo "03 runs separately on $TARGET_REF ($TAG_ACTION). Its result determines publication success."
+          } >> "$GITHUB_STEP_SUMMARY"

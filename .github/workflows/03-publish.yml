@@ -1,0 +1,177 @@
+name: 03 · Publish
+
+# The sole PowerShell Gallery publisher, dispatched by 02 or manually for
+# recovery.
+# create: verify tag/commit, validate, build, upload, attach to the release.
+# preview (default): validate and build only, nothing leaves the runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_action:
+        description: "create = publish to PSGallery (irreversible) | preview = build only"
+        required: true
+        type: choice
+        default: preview
+        options:
+          - preview
+          - create
+      version:
+        description: "Expected module version (optional for manual runs)"
+        required: false
+        type: string
+      expected_sha:
+        description: "Expected commit from 02 (optional for manual runs)"
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  MODULE_NAME: PS-Python-Utilities
+
+jobs:
+  validate:
+    name: Validate & build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify dispatched commit
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          if ($env:EXPECTED_SHA -and (git rev-parse HEAD) -ne $env:EXPECTED_SHA) {
+            Write-Output '::error::The dispatched ref moved since 02 validated it; rerun 02 on the new commit.'
+            exit 1
+          }
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = (Import-PowerShellDataFile "./$env:MODULE_NAME/$env:MODULE_NAME.psd1").ModuleVersion
+          if ($env:INPUT_VERSION -and $env:INPUT_VERSION -ne $version) {
+            Write-Output "::error::Version mismatch: input $env:INPUT_VERSION vs manifest $version"
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Output "Version: $version"
+
+      # A release must be built from the very commit its tag names. Recovery
+      # therefore dispatches from the tag itself (see README).
+      - name: Verify dispatch ref is the version tag
+        if: inputs.tag_action == 'create'
+        env:
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if ($env:GITHUB_REF -ne "refs/tags/$env:TAG") {
+            Write-Output "::error::Release mode must be dispatched from the version tag $env:TAG."
+            exit 1
+          }
+
+      - name: Configure PowerShell modules (PowerShell 7)
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+
+      # Revalidate every dispatch, including manual recovery. Never trust an
+      # input claiming CI passed to bypass the quality gate.
+      - run: ./scripts/Invoke-Check.ps1
+        shell: pwsh
+
+      # The module also targets Windows PowerShell 5.1: replay the gate there.
+      - name: Configure PowerShell modules (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+          Install-Module Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Force -Scope CurrentUser -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
+
+      - run: ./scripts/Invoke-Check.ps1
+        shell: powershell
+
+      - run: ./scripts/Build-Package.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/*.nupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish (PSGallery)
+    needs: validate
+    if: inputs.tag_action == 'create'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write # attach the package to the GitHub Release
+    defaults:
+      run:
+        shell: pwsh
+    environment:
+      name: psgallery
+      url: https://www.powershellgallery.com/packages/${{ env.MODULE_NAME }}/${{ needs.validate.outputs.version }}
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist/
+
+      # Replay-safe: a version already on the Gallery is skipped, so a failed
+      # release upload can be recovered by dispatching 03 again.
+      - name: Publish (API key)
+        env:
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:PSGALLERY_API_KEY) {
+            Write-Output '::error::Secret PSGALLERY_API_KEY is missing or empty.'
+            exit 1
+          }
+          $published = Find-PSResource -Name $env:MODULE_NAME -Version $env:VERSION -Repository PSGallery -ErrorAction SilentlyContinue
+          if ($published) {
+            Write-Output "$env:MODULE_NAME $env:VERSION is already on the PowerShell Gallery -> skip"
+            exit 0
+          }
+          $package = "dist/$env:MODULE_NAME.$env:VERSION.nupkg"
+          Publish-PSResource -NupkgPath (Resolve-Path $package).Path -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY
+
+      - name: Create release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "v$env:VERSION" "dist/$env:MODULE_NAME.$env:VERSION.nupkg" --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Summary
+        run: |
+          @(
+            '## Published to the PowerShell Gallery'
+            "- **Module**: $env:MODULE_NAME"
+            "- **Version**: $env:VERSION"
+            "- **URL**: https://www.powershellgallery.com/packages/$env:MODULE_NAME/$env:VERSION"
+          ) >> $env:GITHUB_STEP_SUMMARY
