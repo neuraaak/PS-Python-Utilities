@@ -1,19 +1,19 @@
 ﻿<#
 .SYNOPSIS
-    Lance les contrôles qualité de PS-Python-Utilities, en local comme en CI.
+    Runs the PS-Python-Utilities quality checks, locally and in CI.
 
 .DESCRIPTION
-    Point d'entrée unique : la CI, la publication et les hooks pre-commit
-    appellent ce script, pour qu'un contrôle vert en local le soit aussi là-bas.
+    Single entry point: CI, publishing and the pre-commit hooks all call this
+    script, so that a check that is green locally is green there too.
 
-    - Encoding : BOM UTF-8 sur toutes les sources PowerShell suivies par git.
-    - Version  : un seul manifeste, dont la version est décrite dans
-      CHANGELOG.md et dans ReleaseNotes.
-    - Lint     : PSScriptAnalyzer (échec sur la sévérité Error uniquement).
-    - Test     : suite Pester 5.
+    - Encoding: UTF-8 BOM on every PowerShell source tracked by git.
+    - Version:  a single manifest, whose version is described in CHANGELOG.md
+      and in ReleaseNotes.
+    - Lint:     PSScriptAnalyzer (fails on Error severity only).
+    - Test:     Pester 5 suite.
 
 .PARAMETER Task
-    Contrôle à lancer. All (défaut) les enchaîne tous.
+    Check to run. All (default) runs every one of them.
 
 .EXAMPLE
     ./scripts/Invoke-Check.ps1
@@ -40,7 +40,7 @@ function Write-Failure {
         Write-Host "::error$location::$Message"
     }
     else {
-        $prefix = if ($File) { "$File : " } else { '' }
+        $prefix = if ($File) { "${File}: " } else { '' }
         Write-Host "  $prefix$Message" -ForegroundColor Red
     }
 }
@@ -51,7 +51,7 @@ function Assert-DevModule {
     $found = Get-Module -ListAvailable -Name $Name |
         Where-Object { $_.Version -ge $MinimumVersion }
     if (-not $found) {
-        throw "$Name >= $MinimumVersion requis : Install-Module $Name -MinimumVersion $MinimumVersion -Scope CurrentUser -Force -SkipPublisherCheck"
+        throw "$Name >= $MinimumVersion required: Install-Module $Name -MinimumVersion $MinimumVersion -Scope CurrentUser -Force -SkipPublisherCheck"
     }
     Import-Module -Name $Name -MinimumVersion $MinimumVersion
 }
@@ -59,18 +59,18 @@ function Assert-DevModule {
 function Test-SourceEncoding {
     $files = @(git -C $root ls-files '*.ps1' '*.psm1' '*.psd1')
     if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) {
-        throw 'Aucune source PowerShell listée par git.'
+        throw 'No PowerShell source listed by git.'
     }
 
     $ok = $true
     foreach ($file in $files) {
         $path = Join-Path -Path $root -ChildPath $file
-        # Supprimé de l'arbre de travail mais pas encore de l'index.
+        # Deleted from the working tree but not yet from the index.
         if (-not (Test-Path -LiteralPath $path)) { continue }
 
         $bytes = [System.IO.File]::ReadAllBytes($path)
         if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
-            Write-Failure -Message 'BOM UTF-8 absent' -File $file
+            Write-Failure -Message 'UTF-8 BOM missing' -File $file
             $ok = $false
         }
     }
@@ -81,7 +81,7 @@ function Test-VersionConsistency {
     $moduleRoot = Join-Path -Path $root -ChildPath $moduleName
     $manifests = @(Get-ChildItem -Path $moduleRoot -Recurse -File -Filter '*.psd1')
     if ($manifests.Count -ne 1) {
-        Write-Failure -Message "1 manifeste attendu, $($manifests.Count) trouvé(s)"
+        Write-Failure -Message "Expected 1 manifest, found $($manifests.Count)"
         return $false
     }
 
@@ -89,7 +89,7 @@ function Test-VersionConsistency {
             ForEach-Object { (Import-PowerShellDataFile -LiteralPath $_.FullName).ModuleVersion } |
             Sort-Object -Unique)
     if ($versions.Count -ne 1) {
-        Write-Failure -Message "ModuleVersion divergent entre les manifestes : $($versions -join ', ')"
+        Write-Failure -Message "ModuleVersion differs between manifests: $($versions -join ', ')"
         return $false
     }
 
@@ -99,18 +99,18 @@ function Test-VersionConsistency {
 
     $changelog = [System.IO.File]::ReadAllText((Join-Path -Path $root -ChildPath 'CHANGELOG.md'))
     if ($changelog -notmatch "(?m)^## \[$escaped\]") {
-        Write-Failure -Message "Section [$version] absente" -File 'CHANGELOG.md'
+        Write-Failure -Message "Section [$version] missing" -File 'CHANGELOG.md'
         $ok = $false
     }
 
     $rootManifest = Join-Path -Path $moduleRoot -ChildPath "$moduleName.psd1"
     $releaseNotes = (Import-PowerShellDataFile -LiteralPath $rootManifest).PrivateData.PSData.ReleaseNotes
     if ($releaseNotes -notmatch "(?m)^v?$escaped\s*$") {
-        Write-Failure -Message "ReleaseNotes ne décrit pas $version" -File "$moduleName/$moduleName.psd1"
+        Write-Failure -Message "ReleaseNotes does not describe $version" -File "$moduleName/$moduleName.psd1"
         $ok = $false
     }
 
-    Write-Host "  Version : $version"
+    Write-Host "  Version: $version"
     return $ok
 }
 
@@ -128,7 +128,7 @@ function Test-Lint {
 
     $errors = @($results | Where-Object { "$($_.Severity)" -in 'Error', 'ParseError' })
     foreach ($item in $errors) {
-        Write-Failure -Message "$($item.RuleName) ligne $($item.Line) : $($item.Message)" -File $item.ScriptName
+        Write-Failure -Message "$($item.RuleName) line $($item.Line): $($item.Message)" -File $item.ScriptName
     }
     return ($errors.Count -eq 0)
 }
@@ -157,7 +157,7 @@ foreach ($name in $checks.Keys) {
 
     Write-Host "== $name"
     if (& $checks[$name]) {
-        Write-Host "  $name : OK" -ForegroundColor Green
+        Write-Host "  ${name}: OK" -ForegroundColor Green
     }
     else {
         $failed += $name
@@ -165,5 +165,5 @@ foreach ($name in $checks.Keys) {
 }
 
 if ($failed.Count -gt 0) {
-    throw "Contrôle(s) en échec : $($failed -join ', ')"
+    throw "Failed check(s): $($failed -join ', ')"
 }

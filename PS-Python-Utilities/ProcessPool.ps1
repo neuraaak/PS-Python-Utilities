@@ -1,26 +1,25 @@
 ﻿<#
 .SYNOPSIS
-    Execution concurrente de commandes cmd.exe, avec plafond de concurrence.
+    Concurrent execution of cmd.exe commands, with a concurrency cap.
 
 .DESCRIPTION
-    Les operations longues des scripts Python (build, sync de dependances) ne
-    sont pas du calcul PowerShell : ce sont des process externes que le thread
-    appelant se contente d'attendre. Les lancer par lots et attendre la
-    collection suffit donc a les paralleliser, sans runspace ni job, et le code
-    reste identique en PS 5.1 et en PS 7.
+    The long operations of Python scripts (build, dependency sync) are not
+    PowerShell computation: they are external processes that the calling thread
+    merely waits for. Starting them in batches and waiting for the collection is
+    therefore enough to parallelize them, with no runspace and no job, and the
+    code stays identical in PS 5.1 and PS 7.
 
-    Contrat du module respecte : aucune sortie console. La progression est
-    rendue par l'appelant via les rappels, qui s'executent dans le
-    thread principal.
+    Module contract respected: no console output. Progress is rendered by the
+    caller through the callbacks, which run in the main thread.
 #>
 
 <#
 .SYNOPSIS
-    Formate le motif d'echec d'un process a partir de ses sorties.
+    Formats the failure reason of a process from its outputs.
 
 .DESCRIPTION
-    Retient les dernieres lignes utiles de stderr, a defaut de stdout, et
-    tronque le tout. Fonction interne, non exportee.
+    Keeps the last useful lines of stderr, or of stdout when stderr is empty,
+    and truncates the result. Internal function, not exported.
 #>
 function Format-PooledFailure {
     param(
@@ -39,62 +38,62 @@ function Format-PooledFailure {
 
 <#
 .SYNOPSIS
-    Execute des commandes cmd.exe en parallele, sous plafond de concurrence.
+    Runs cmd.exe commands in parallel, under a concurrency cap.
 
 .DESCRIPTION
-    Lance jusqu'a -MaxConcurrency process 'cmd.exe /c <Command>' simultanes,
-    relance un travail des qu'un creneau se libere, et renvoie un resultat par
-    travail.
+    Starts up to -MaxConcurrency simultaneous 'cmd.exe /c <Command>' processes,
+    starts another job as soon as a slot frees up, and returns one result per
+    job.
 
-    Par defaut, les sorties sont capturees (fenetre masquee). Avec -ShowWindow,
-    chaque travail ouvre sa console et ses sorties ne sont pas capturees.
-    En mode masque, stdout/stderr sont lus des le lancement pour eviter qu'un
-    tampon plein bloque un process.
+    By default, outputs are captured (hidden window). With -ShowWindow, each job
+    opens its own console and its outputs are not captured.
+    In hidden mode, stdout/stderr are read from the start so that a full buffer
+    never blocks a process.
 
 .PARAMETER Jobs
-    Travaux a executer. Chaque element expose :
-    - Name             : libelle du travail (obligatoire)
-    - Command          : ligne de commande passee a 'cmd.exe /c' (obligatoire)
-    - WorkingDirectory : dossier de travail du process (facultatif)
-    - Environment      : variables d'environnement a imposer a l'enfant, en
-                         surcharge de l'heritage (facultatif)
+    Jobs to run. Each item exposes:
+    - Name             : job label (required)
+    - Command          : command line passed to 'cmd.exe /c' (required)
+    - WorkingDirectory : working directory of the process (optional)
+    - Environment      : environment variables to impose on the child,
+                         overriding the inherited ones (optional)
 
 .PARAMETER MaxConcurrency
-    Nombre maximal de process simultanes. 1 equivaut a une execution
-    sequentielle. Defaut : 4.
+    Maximum number of simultaneous processes. 1 is equivalent to sequential
+    execution. Default: 4.
 
 .PARAMETER PollIntervalMs
-    Periode de scrutation des process en cours, en millisecondes. Defaut : 150.
+    Polling interval for the running processes, in milliseconds. Default: 150.
 
 .PARAMETER OnCompleted
-    Rappel invoque dans le thread appelant a chaque travail termine, avec le
-    resultat en argument. C'est le point d'accroche de la progression et de la
-    journalisation, que ce module ne fait pas lui-meme.
+    Callback invoked in the calling thread each time a job completes, with the
+    result as its argument. This is the hook for progress and logging, which
+    this module does not do itself.
 
 .PARAMETER ShowWindow
-    Ouvre une console par travail. Les sorties et les surcharges Environment
-    (destinees aux flux rediriges) ne sont pas utilisees dans ce mode.
-    Sur echec, la console attend une touche avant fermeture ; le resultat est
-    transmis au pool et son creneau libere avant cette attente.
+    Opens one console per job. Outputs and Environment overrides (meant for
+    redirected streams) are not used in this mode.
+    On failure, the console waits for a key press before closing; the result is
+    passed to the pool and its slot freed before that wait.
 
 .PARAMETER OnProgress
-    Rappel periodique, y compris avant la premiere fin. Recoit Completed,
-    Pending et Running : liste des travaux actifs (Index, Name, StartTime,
-    Duration). Appele au changement de travaux et environ une fois par seconde.
+    Periodic callback, also called before the first completion. Receives
+    Completed, Pending and Running: list of active jobs (Index, Name, StartTime,
+    Duration). Called when the set of jobs changes and about once per second.
 
 .OUTPUTS
-    Un objet par travail, dans l'ordre d'entree (et non dans l'ordre de fin) :
-    - Index, Name, Command : identification du travail
-    - Success              : $true si le code de sortie est 0
-    - ExitCode             : code de sortie du process, $null s'il n'a pas demarre
-    - Message              : motif d'echec, vide en cas de succes
-    - Output, ErrorOutput  : sorties capturees
-    - StartTime, EndTime, Duration : bornes d'execution
+    One object per job, in input order (not in completion order):
+    - Index, Name, Command : job identification
+    - Success              : $true if the exit code is 0
+    - ExitCode             : process exit code, $null if it did not start
+    - Message              : failure reason, empty on success
+    - Output, ErrorOutput  : captured outputs
+    - StartTime, EndTime, Duration : execution bounds
 
 .EXAMPLE
     $jobs = @(
-        @{ Name = 'projet-a'; Command = 'uv sync'; WorkingDirectory = 'C:\Dev\a' }
-        @{ Name = 'projet-b'; Command = 'uv sync'; WorkingDirectory = 'C:\Dev\b' }
+        @{ Name = 'project-a'; Command = 'uv sync'; WorkingDirectory = 'C:\Dev\a' }
+        @{ Name = 'project-b'; Command = 'uv sync'; WorkingDirectory = 'C:\Dev\b' }
     )
     $r = @(Invoke-CommandPool -Jobs $jobs -MaxConcurrency 2)
 #>
@@ -104,8 +103,8 @@ function Get-PooledJobValue {
         [string]$Name
     )
 
-    # Le module tourne sous StrictMode Latest : lire une cle absente leve. Les
-    # travaux viennent de l'appelant et WorkingDirectory y est facultatif.
+    # The module runs under StrictMode Latest: reading a missing key throws.
+    # Jobs come from the caller, and WorkingDirectory is optional in them.
     if ($Job -is [hashtable]) {
         if ($Job.ContainsKey($Name)) { return $Job[$Name] }
         return $null
@@ -120,8 +119,8 @@ function New-VisibleCommandScript {
     $basePath = Join-Path ([IO.Path]::GetTempPath()) ('pspython-console-' + [guid]::NewGuid().ToString('N'))
     $commandFile = $basePath + '.cmd'
     $exitCodeFile = $basePath + '.exit'
-    # Le code est publie AVANT la pause : le pool libere le creneau sans attendre
-    # la fermeture de la fenetre. Le batch s'efface lui-meme apres acquittement.
+    # The code is published BEFORE the pause: the pool frees the slot without
+    # waiting for the window to close. The batch deletes itself once acknowledged.
     $batch = @"
 @echo off
 chcp 65001 >nul
@@ -130,8 +129,8 @@ set "poolExitCode=%errorlevel%"
 >"$exitCodeFile" echo %poolExitCode%
 if not "%poolExitCode%"=="0" (
     echo.
-    echo Echec du projet ^(code %poolExitCode%^).
-    echo Appuyez sur une touche pour fermer...
+    echo Project failed ^(code %poolExitCode%^).
+    echo Press any key to close...
     pause >nul
 )
 del "%~f0" & exit %poolExitCode%
@@ -169,7 +168,7 @@ function Invoke-CommandPool {
     $lastProgress = [datetime]::MinValue
     $lastProgressVersion = ''
 
-    # Cloture d'un creneau : construit le resultat, le range et notifie.
+    # Closes a slot: builds the result, stores it and notifies.
     $close = {
         param($slot, $exitCode, $message, $output, $errorOutput)
 
@@ -193,7 +192,7 @@ function Invoke-CommandPool {
 
     while ($next -lt $total -or $running.Count -gt 0) {
 
-        # Remplir les creneaux libres.
+        # Fill the free slots.
         while ($running.Count -lt $MaxConcurrency -and $next -lt $total) {
             $job = $Jobs[$next]
             $workingDirectory = Get-PooledJobValue -Job $job -Name 'WorkingDirectory'
@@ -220,12 +219,12 @@ function Invoke-CommandPool {
                 $info.CreateNoWindow = -not $ShowWindow
                 $info.WindowStyle = if ($ShowWindow) { [System.Diagnostics.ProcessWindowStyle]::Normal } else { [System.Diagnostics.ProcessWindowStyle]::Hidden }
 
-                # Rediriger change l'encodage de sortie de l'enfant : attache a
-                # une console, Python ecrit l'Unicode nativement ; sur un tuyau,
-                # il retombe sur la locale ANSI (cp1252) en erreurs strictes et
-                # le moindre caractere hors de ce jeu le fait planter. L'appelant
-                # impose donc son encodage par -Jobs[].Environment, et les flux
-                # sont relus dans le meme.
+                # Redirecting changes the child's output encoding: attached to a
+                # console, Python writes Unicode natively; on a pipe, it falls
+                # back to the ANSI locale (cp1252) with strict errors, and any
+                # character outside that set crashes it. The caller therefore
+                # imposes its encoding through -Jobs[].Environment, and the
+                # streams are read back in the same one.
                 if (-not $ShowWindow) {
                     $info.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
                     $info.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -238,8 +237,8 @@ function Invoke-CommandPool {
                 }
 
                 $slot.Process = [System.Diagnostics.Process]::Start($info)
-                # Amorcer la lecture avant toute attente : un tampon de sortie
-                # plein bloque le process qui ecrit, et donc tout le pool.
+                # Start reading before any wait: a full output buffer blocks the
+                # process that writes, and therefore the whole pool.
                 if (-not $ShowWindow) {
                     $slot.OutTask = $slot.Process.StandardOutput.ReadToEndAsync()
                     $slot.ErrTask = $slot.Process.StandardError.ReadToEndAsync()
@@ -278,8 +277,8 @@ function Invoke-CommandPool {
 
         Start-Sleep -Milliseconds $PollIntervalMs
 
-        # Drainer les process termines. Parcours a rebours : on retire pendant
-        # l'iteration.
+        # Drain the finished processes. Iterate backwards: items are removed
+        # during the iteration.
         for ($i = $running.Count - 1; $i -ge 0; $i--) {
             $slot = $running[$i]
             $code = $null
@@ -290,7 +289,7 @@ function Invoke-CommandPool {
                         $code = $parsedCode
                     }
                 }
-                # Le fichier peut etre encore ouvert par le batch : reessayer au prochain tour.
+                # The batch may still have the file open: retry on the next pass.
                 catch { }
             }
             if ($null -eq $code) {
@@ -327,7 +326,7 @@ function Invoke-CommandPool {
         }
     }
 
-    # L'ordre de fin n'est pas celui des projets : le rapport doit rester
-    # lisible dans l'ordre demande par l'appelant.
+    # Completion order is not project order: the report must stay readable in
+    # the order requested by the caller.
     return ($results | Sort-Object Index)
 }

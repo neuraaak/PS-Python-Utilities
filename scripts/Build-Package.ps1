@@ -1,23 +1,23 @@
 ﻿<#
 .SYNOPSIS
-    Construit le package NuGet de PS-Python-Utilities et vérifie qu'il s'installe.
+    Builds the PS-Python-Utilities NuGet package and verifies that it installs.
 
 .DESCRIPTION
-    Produit PS-Python-Utilities.<version>.nupkg, celui qui est publié sur la
-    PowerShell Gallery et joint à la release GitHub. Le dossier du module est
-    copié dans un répertoire temporaire pour y ajouter LICENSE, que la licence
-    MIT impose de distribuer avec le code.
+    Produces PS-Python-Utilities.<version>.nupkg, the one published to the
+    PowerShell Gallery and attached to the GitHub release. The module folder is
+    copied to a temporary directory to add LICENSE, which the MIT license
+    requires to be distributed with the code.
 
-    Le package est ensuite installé depuis un dépôt local jetable, puis importé
-    par un processus PowerShell 7 neuf ET par un processus Windows PowerShell
-    5.1 neuf : un fichier oublié ou un export manquant se voit ici, pas après
-    une publication irréversible.
+    The package is then installed from a disposable local repository, and
+    imported by a fresh PowerShell 7 process AND by a fresh Windows PowerShell
+    5.1 process: a forgotten file or a missing export shows up here, not after
+    an irreversible publication.
 
-    Demande PowerShell 7.4+ et Microsoft.PowerShell.PSResourceGet 1.1.0+ : ce
-    sont des outils de construction, pas des prérequis du module.
+    Requires PowerShell 7.4+ and Microsoft.PowerShell.PSResourceGet 1.1.0+:
+    these are build tools, not module requirements.
 
 .PARAMETER OutputPath
-    Dossier de sortie, créé au besoin. Par défaut : dist/ à la racine du dépôt.
+    Output folder, created if needed. Default: dist/ at the repository root.
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Build-Package.ps1
@@ -53,22 +53,22 @@ try {
 
     Compress-PSResource -Path $stage -DestinationPath $OutputPath
     if (-not (Test-Path -LiteralPath $package)) {
-        throw "Package attendu introuvable : $package"
+        throw "Expected package not found: $package"
     }
 
-    # Installation dans un dossier jetable : l'environnement du poste ne bouge pas.
+    # Install into a disposable folder: the machine's environment is untouched.
     Copy-Item -LiteralPath $package -Destination $feed
     Register-PSResourceRepository -Name $repository -Uri $feed -Trusted
     Save-PSResource -Name $moduleName -Version $version -Repository $repository -Path $saved -TrustRepository
 
     $installed = Join-Path -Path $saved -ChildPath $moduleName -AdditionalChildPath $version
     if (-not (Test-Path -LiteralPath (Join-Path -Path $installed -ChildPath 'LICENSE.txt'))) {
-        throw 'LICENSE.txt absent du package.'
+        throw 'LICENSE.txt is missing from the package.'
     }
 
     $installedManifest = Join-Path -Path $installed -ChildPath "$moduleName.psd1"
     $probe = "`$ErrorActionPreference = 'Stop'; Import-Module '$installedManifest'; (Get-Module '$moduleName').ExportedFunctions.Keys"
-    # Le module cible les deux moteurs : l'import se vérifie dans chacun.
+    # The module targets both engines: the import is verified in each one.
     $engines = [ordered]@{
         'PowerShell 7'           = { & pwsh -NoProfile -NonInteractive -Command $probe }
         'Windows PowerShell 5.1' = { & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $probe }
@@ -76,16 +76,16 @@ try {
     foreach ($engine in $engines.Keys) {
         $exported = @(& $engines[$engine])
         if ($LASTEXITCODE -ne 0) {
-            throw "Import du package en échec sous $engine : $($exported -join [Environment]::NewLine)"
+            throw "Package import failed under ${engine}: $($exported -join [Environment]::NewLine)"
         }
 
         $missing = @($manifest.FunctionsToExport | Where-Object { $_ -notin $exported })
         if ($missing.Count -gt 0) {
-            throw "Fonctions absentes du package installé sous $engine : $($missing -join ', ')"
+            throw "Functions missing from the package installed under ${engine}: $($missing -join ', ')"
         }
     }
 
-    Write-Host "Package vérifié ($($manifest.FunctionsToExport.Count) fonctions) : $package"
+    Write-Host "Package verified ($($manifest.FunctionsToExport.Count) functions): $package"
 }
 finally {
     if (Get-PSResourceRepository -Name $repository -ErrorAction SilentlyContinue) {

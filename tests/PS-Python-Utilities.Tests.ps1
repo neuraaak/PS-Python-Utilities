@@ -1,15 +1,14 @@
 ﻿<#
-    Suite Pester 5 de PS-Python-Utilities, non interactive.
+    Pester 5 suite for PS-Python-Utilities, non-interactive.
 
-    Les fonctions Python ne lancent aucun process ici : chaque cas s'arrete sur
-    une validation, ou porte sur la planification (Get-Python*Command). La
-    disponibilite de uv et de python est simulee (Mock), le runner n'a besoin
-    ni de l'un ni de l'autre. Seul Invoke-CommandPool lance de vrais process,
-    des commandes cmd.exe triviales.
+    The Python functions start no process here: each case stops at a validation,
+    or covers planning (Get-Python*Command). The availability of uv and python
+    is simulated (Mock), so the runner needs neither. Only Invoke-CommandPool
+    starts real processes, trivial cmd.exe commands.
 
-    Le module ne vise que Windows. Ailleurs, les cas qui dependent de cmd.exe
-    ou de .venv\Scripts sont sautes : un passage vert sous Linux ne couvre que
-    l'import, la detection et les validations.
+    The module targets Windows only. Elsewhere, the cases that depend on cmd.exe
+    or .venv\Scripts are skipped: a green run on Linux only covers import,
+    detection and validations.
 
         Invoke-Pester -Path ./tests -Output Detailed
 #>
@@ -38,7 +37,7 @@ BeforeAll {
 
     $script:Missing = 'C:\__ps_python_utilities_nope__'
 
-    # Projet complet : build.py, requirements.txt et un .venv factice.
+    # Complete project: build.py, requirements.txt and a fake .venv.
     function New-FakeProject {
         param([string]$Name, [switch]$UvLock)
 
@@ -56,8 +55,8 @@ AfterAll {
     Remove-Module PS-Python-Utilities -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Manifeste' {
-    It 'est valide et cible 5.1 Desktop et Core' {
+Describe 'Manifest' {
+    It 'is valid and targets 5.1 Desktop and Core' {
         $m = Test-ModuleManifest -Path $script:Manifest -ErrorAction Stop
         $m.PowerShellVersion | Should -Be ([version]'5.1')
         $m.CompatiblePSEditions | Should -Be @('Desktop', 'Core')
@@ -66,13 +65,13 @@ Describe 'Manifeste' {
     }
 }
 
-Describe 'Import du module' {
-    It 'exporte <Name>' -TestCases $script:Exports {
+Describe 'Module import' {
+    It 'exports <Name>' -TestCases $script:Exports {
         Get-Command -Module PS-Python-Utilities -Name $Name -ErrorAction SilentlyContinue |
             Should -Not -BeNullOrEmpty
     }
 
-    It 'garde les fonctions internes du pool privees' {
+    It 'keeps the internal pool functions private' {
         $declared = (Import-PowerShellDataFile -LiteralPath $script:Manifest).FunctionsToExport
         (Get-Module PS-Python-Utilities).ExportedFunctions.Count | Should -Be $declared.Count
         Get-Command -Module PS-Python-Utilities -Name 'New-VisibleCommandScript' -ErrorAction SilentlyContinue |
@@ -80,8 +79,8 @@ Describe 'Import du module' {
     }
 }
 
-Describe 'Detection de projet' {
-    It 'Get-RequirementsFile prefere uv.lock a requirements.txt' {
+Describe 'Project detection' {
+    It 'Get-RequirementsFile prefers uv.lock over requirements.txt' {
         $path = Join-Path $TestDrive 'both'
         New-Item -ItemType Directory -Path $path -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $path 'uv.lock') -Value ''
@@ -89,7 +88,7 @@ Describe 'Detection de projet' {
         Split-Path -Leaf (Get-RequirementsFile -ProjectFolder $path) | Should -Be 'uv.lock'
     }
 
-    It 'Get-PythonProjectFile prefere pyproject.toml' {
+    It 'Get-PythonProjectFile prefers pyproject.toml' {
         $path = Join-Path $TestDrive 'pyproject'
         New-Item -ItemType Directory -Path $path -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $path 'pyproject.toml') -Value ''
@@ -97,7 +96,7 @@ Describe 'Detection de projet' {
         (Get-PythonProjectFile -ProjectFolder $path).Type | Should -Be 'pyproject.toml'
     }
 
-    It 'renvoie $null sur un dossier vide' {
+    It 'returns $null for an empty folder' {
         $path = Join-Path $TestDrive 'empty-detect'
         New-Item -ItemType Directory -Path $path -Force | Out-Null
         Get-RequirementsFile -ProjectFolder $path | Should -BeNullOrEmpty
@@ -106,13 +105,13 @@ Describe 'Detection de projet' {
         Test-ValidVirtualEnvironment -ProjectFolder $path | Should -BeFalse
     }
 
-    It 'reconnait build.py et un .venv complet' {
+    It 'recognizes build.py and a complete .venv' {
         $path = New-FakeProject -Name 'detect-full'
         (Get-PythonBuildScriptFile -ProjectFolder $path).Type | Should -Be 'build.py'
         Test-ValidVirtualEnvironment -ProjectFolder $path | Should -BeTrue
     }
 
-    It 'Get-VirtualEnvironmentInfo et Get-PythonBuildInfo decrivent le projet' -Skip:(-not $script:OnWindows) {
+    It 'Get-VirtualEnvironmentInfo and Get-PythonBuildInfo describe the project' -Skip:(-not $script:OnWindows) {
         $path = New-FakeProject -Name 'detect-info'
         (Get-VirtualEnvironmentInfo -FolderPath $path).PythonExecutable | Should -Match '\\Scripts\\python\.exe$'
         (Get-PythonBuildInfo -FolderPath $path).HasVenv | Should -BeTrue
@@ -121,13 +120,13 @@ Describe 'Detection de projet' {
     }
 }
 
-Describe 'Chemins speciaux' {
+Describe 'Special paths' {
     BeforeAll {
         Mock -ModuleName PS-Python-Utilities Test-UvAvailable { $true }
     }
 
-    It 'traite les crochets comme des caracteres litteraux' {
-        $path = New-FakeProject -Name 'projet [x]'
+    It 'treats brackets as literal characters' {
+        $path = New-FakeProject -Name 'project [x]'
         Set-Content -LiteralPath (Join-Path $path 'pyproject.toml') -Value ''
 
         (Get-PythonProjectFile -ProjectFolder $path).Type | Should -Be 'pyproject.toml'
@@ -142,8 +141,8 @@ Describe 'Chemins speciaux' {
         (Get-PythonUpdateCommand -FolderPath $path).CanRun | Should -BeTrue
     }
 
-    It 'refuse un chemin que cmd.exe developperait' {
-        $path = New-FakeProject -Name 'projet %TEMP%'
+    It 'rejects a path that cmd.exe would expand' {
+        $path = New-FakeProject -Name 'project %TEMP%'
         foreach ($result in @(
                 (New-PythonVirtualEnvironment -FolderPath $path -Silent),
                 (Get-PythonBuildCommand -FolderPath $path),
@@ -153,53 +152,53 @@ Describe 'Chemins speciaux' {
         }
     }
 
-    It 'accepte un % isole' {
-        (Get-PythonBuildCommand -FolderPath (New-FakeProject -Name 'projet 100%')).CanRun | Should -BeTrue
+    It 'accepts a lone %' {
+        (Get-PythonBuildCommand -FolderPath (New-FakeProject -Name 'project 100%')).CanRun | Should -BeTrue
     }
 }
 
-Describe 'Liste d''exclusion' {
-    It 'Test-ShouldExcludeFolder accepte les jokers' {
+Describe 'Exclusion list' {
+    It 'Test-ShouldExcludeFolder accepts wildcards' {
         Test-ShouldExcludeFolder -FolderName 'pkg.egg-info' -ExclusionList (Get-DefaultExcludedFolders) | Should -BeTrue
-        Test-ShouldExcludeFolder -FolderName 'mon-projet' -ExclusionList (Get-DefaultExcludedFolders) | Should -BeFalse
+        Test-ShouldExcludeFolder -FolderName 'my-project' -ExclusionList (Get-DefaultExcludedFolders) | Should -BeFalse
     }
 
-    It 'New-PythonVirtualEnvironment -ExclusionList remplace la liste par defaut' {
-        $path = Join-Path $TestDrive 'maison'
+    It 'New-PythonVirtualEnvironment -ExclusionList replaces the default list' {
+        $path = Join-Path $TestDrive 'house'
         New-Item -ItemType Directory -Path $path -Force | Out-Null
-        $result = New-PythonVirtualEnvironment -FolderPath $path -Silent -ExclusionList @('mais*')
+        $result = New-PythonVirtualEnvironment -FolderPath $path -Silent -ExclusionList @('hous*')
         $result.Success | Should -BeFalse
         $result.Message | Should -Match 'exclusion'
     }
 
-    It 'une liste vide desactive les exclusions' {
+    It 'an empty list disables the exclusions' {
         Test-ShouldExcludeFolder -FolderName 'build' -ExclusionList @() | Should -BeFalse
         $path = New-FakeProject -Name 'build'
         (New-PythonVirtualEnvironment -FolderPath $path -Silent -ExclusionList @()).Success | Should -BeTrue
     }
 }
 
-Describe 'Statuts' {
-    It 'Test-PythonProjectStatus decrit un projet complet' {
+Describe 'Statuses' {
+    It 'Test-PythonProjectStatus describes a complete project' {
         $status = Test-PythonProjectStatus -FolderPath (New-FakeProject -Name 'status')
         $status.HasProjectFile | Should -BeTrue
         $status.ProjectFileType | Should -Be 'requirements.txt'
         $status.VenvExists | Should -BeTrue
     }
 
-    It 'Test-PythonBuildStatus decrit un projet complet' {
+    It 'Test-PythonBuildStatus describes a complete project' {
         $status = Test-PythonBuildStatus -FolderPath (New-FakeProject -Name 'build-status')
         $status.CanBuild | Should -BeTrue
         $status.BuildFile | Should -Match 'build\.py$'
     }
 
-    It 'les statuts ne levent rien sur un dossier inexistant' {
+    It 'statuses do not throw on a nonexistent folder' {
         (Test-PythonProjectStatus -FolderPath $script:Missing).HasProjectFile | Should -BeFalse
         (Test-PythonBuildStatus -FolderPath $script:Missing).CanBuild | Should -BeFalse
     }
 }
 
-Describe 'Echecs sans execution' {
+Describe 'Failures without execution' {
     BeforeAll {
         $script:Empty = Join-Path $TestDrive 'empty'
         New-Item -ItemType Directory -Path $script:Empty -Force | Out-Null
@@ -208,21 +207,21 @@ Describe 'Echecs sans execution' {
         Set-Content -LiteralPath (Join-Path $script:NoVenv 'requirements.txt') -Value 'x'
     }
 
-    It '<Label> echoue avec un Message' -TestCases @(
-        @{ Label = 'New-PythonVirtualEnvironment (dossier absent)'; Call = { New-PythonVirtualEnvironment -FolderPath $script:Missing -Silent } }
-        @{ Label = 'New-PythonVirtualEnvironment (sans projet)'; Call = { New-PythonVirtualEnvironment -FolderPath $script:Empty -Silent } }
-        @{ Label = 'Update-PythonVirtualEnvironment (dossier absent)'; Call = { Update-PythonVirtualEnvironment -FolderPath $script:Missing -Silent } }
-        @{ Label = 'Update-PythonVirtualEnvironment (sans projet)'; Call = { Update-PythonVirtualEnvironment -FolderPath $script:Empty -Silent } }
-        @{ Label = 'Update-PythonVirtualEnvironment (sans .venv)'; Call = { Update-PythonVirtualEnvironment -FolderPath $script:NoVenv -Silent } }
-        @{ Label = 'Invoke-PythonBuild (dossier absent)'; Call = { Invoke-PythonBuild -FolderPath $script:Missing -Silent } }
-        @{ Label = 'Invoke-PythonBuild (sans build.py)'; Call = { Invoke-PythonBuild -FolderPath $script:Empty -Silent } }
+    It '<Label> fails with a Message' -TestCases @(
+        @{ Label = 'New-PythonVirtualEnvironment (missing folder)'; Call = { New-PythonVirtualEnvironment -FolderPath $script:Missing -Silent } }
+        @{ Label = 'New-PythonVirtualEnvironment (no project)'; Call = { New-PythonVirtualEnvironment -FolderPath $script:Empty -Silent } }
+        @{ Label = 'Update-PythonVirtualEnvironment (missing folder)'; Call = { Update-PythonVirtualEnvironment -FolderPath $script:Missing -Silent } }
+        @{ Label = 'Update-PythonVirtualEnvironment (no project)'; Call = { Update-PythonVirtualEnvironment -FolderPath $script:Empty -Silent } }
+        @{ Label = 'Update-PythonVirtualEnvironment (no .venv)'; Call = { Update-PythonVirtualEnvironment -FolderPath $script:NoVenv -Silent } }
+        @{ Label = 'Invoke-PythonBuild (missing folder)'; Call = { Invoke-PythonBuild -FolderPath $script:Missing -Silent } }
+        @{ Label = 'Invoke-PythonBuild (no build.py)'; Call = { Invoke-PythonBuild -FolderPath $script:Empty -Silent } }
     ) {
         $result = & $Call
         $result.Success | Should -BeFalse
         $result.Message | Should -Not -BeNullOrEmpty
     }
 
-    It 'refuse un dossier de la liste d''exclusion' {
+    It 'rejects a folder from the exclusion list' {
         $path = New-FakeProject -Name 'node_modules'
         $plan = Get-PythonBuildCommand -FolderPath $path
         $plan.CanRun | Should -BeFalse
@@ -230,69 +229,69 @@ Describe 'Echecs sans execution' {
     }
 }
 
-Describe 'Planification' -Skip:(-not $script:OnWindows) {
-    Context 'uv disponible' {
+Describe 'Planning' -Skip:(-not $script:OnWindows) {
+    Context 'uv available' {
         BeforeAll {
             Mock -ModuleName PS-Python-Utilities Test-UvAvailable { $true }
             Mock -ModuleName PS-Python-Utilities Test-PythonAvailable { $true }
         }
 
-        It 'Get-PythonBuildCommand passe par uv run' {
+        It 'Get-PythonBuildCommand uses uv run' {
             $plan = Get-PythonBuildCommand -FolderPath (New-FakeProject -Name 'plan-uv')
             $plan.CanRun | Should -BeTrue
             $plan.Tool | Should -Be 'uv run'
             $plan.Command | Should -Match 'uv run --no-sync build\.py'
         }
 
-        It 'Get-PythonUpdateCommand synchronise un uv.lock' {
+        It 'Get-PythonUpdateCommand syncs a uv.lock' {
             $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-lock' -UvLock)
             $plan.CanRun | Should -BeTrue
             $plan.Tool | Should -Be 'uv sync'
             $plan.RequirementsFileName | Should -Be 'uv.lock'
         }
 
-        It 'Get-PythonUpdateCommand -UpgradePackage cible chaque paquet' {
+        It 'Get-PythonUpdateCommand -UpgradePackage targets each package' {
             $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-pkg' -UvLock) -UpgradePackage 'a; b'
             $plan.Command | Should -Match '--upgrade-package "a" --upgrade-package "b"'
         }
 
-        It 'Get-PythonUpdateCommand refuse un -UpgradePackage sans nom de paquet' {
+        It 'Get-PythonUpdateCommand rejects an -UpgradePackage without a package name' {
             $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-nopkg' -UvLock) -UpgradePackage ' ; '
             $plan.CanRun | Should -BeFalse
             $plan.Message | Should -Match 'no package name'
         }
 
-        It 'les plans imposent PYTHONIOENCODING=utf-8' {
+        It 'plans enforce PYTHONIOENCODING=utf-8' {
             $path = New-FakeProject -Name 'plan-enc'
             foreach ($plan in @((Get-PythonBuildCommand -FolderPath $path), (Get-PythonUpdateCommand -FolderPath $path))) {
                 $plan.Environment['PYTHONIOENCODING'] | Should -Be 'utf-8'
             }
         }
 
-        It 'planifier ne construit rien' {
+        It 'planning builds nothing' {
             $path = New-FakeProject -Name 'plan-noop'
             $null = Get-PythonBuildCommand -FolderPath $path
             Test-Path -LiteralPath (Join-Path $path 'dist') | Should -BeFalse
         }
     }
 
-    Context 'uv absent' {
+    Context 'uv missing' {
         BeforeAll {
             Mock -ModuleName PS-Python-Utilities Test-UvAvailable { $false }
             Mock -ModuleName PS-Python-Utilities Test-PythonAvailable { $true }
         }
 
-        It 'Get-PythonBuildCommand retombe sur le python du .venv' {
+        It 'Get-PythonBuildCommand falls back to the .venv python' {
             $plan = Get-PythonBuildCommand -FolderPath (New-FakeProject -Name 'plan-py')
             $plan.Tool | Should -Be 'python'
         }
 
-        It 'Get-PythonUpdateCommand retombe sur pip' {
+        It 'Get-PythonUpdateCommand falls back to pip' {
             $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-pip')
             $plan.Tool | Should -Be 'pip'
         }
 
-        It 'Get-PythonUpdateCommand refuse un uv.lock sans uv' {
+        It 'Get-PythonUpdateCommand rejects a uv.lock without uv' {
             $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-nouv' -UvLock)
             $plan.CanRun | Should -BeFalse
             $plan.Message | Should -Match 'uv'
@@ -301,11 +300,11 @@ Describe 'Planification' -Skip:(-not $script:OnWindows) {
 }
 
 Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
-    It 'une liste vide ne renvoie rien' {
+    It 'an empty list returns nothing' {
         @(Invoke-CommandPool -Jobs @() -MaxConcurrency 2).Count | Should -Be 0
     }
 
-    It 'distingue succes et echec, avec le code et stderr' {
+    It 'distinguishes success from failure, with the exit code and stderr' {
         $jobs = @(
             @{ Name = 'ok'; Command = 'exit /b 0' }
             @{ Name = 'ko'; Command = 'echo BOOM 1>&2 & exit /b 3' }
@@ -318,8 +317,8 @@ Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
         $ko.Message | Should -Match 'BOOM'
     }
 
-    It 'renvoie les resultats dans l''ordre d''entree' {
-        # Le premier travail finit en dernier.
+    It 'returns the results in input order' {
+        # The first job finishes last.
         $jobs = @(
             @{ Name = 'a'; Command = 'ping -n 3 127.0.0.1 >nul' }
             @{ Name = 'b'; Command = 'exit /b 0' }
@@ -329,15 +328,15 @@ Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
             Should -Be 'a,b,c'
     }
 
-    It 'respecte le plafond de concurrence' {
+    It 'respects the concurrency cap' {
         $jobs = @(1..6 | ForEach-Object { @{ Name = "j$_"; Command = 'ping -n 3 127.0.0.1 >nul' } })
         $r = @(Invoke-CommandPool -Jobs $jobs -MaxConcurrency 2)
-        # Sans ce controle, six echecs instantanes donneraient un recouvrement
-        # de 1 et le test passerait a vide.
+        # Without this check, six instant failures would give an overlap of 1
+        # and the test would pass vacuously.
         @($r | Where-Object { -not $_.Success }).Count | Should -Be 0
-        # Travaux actifs a chaque demarrage. Compter les intervalles qui
-        # touchent celui d'un travail surestime : un travail long chevauche son
-        # predecesseur puis son successeur, qui ne tournent jamais ensemble.
+        # Active jobs at each start. Counting the intervals that touch a job's
+        # own overestimates: a long job overlaps its predecessor and then its
+        # successor, which never run together.
         $max = 0
         foreach ($x in $r) {
             $n = @($r | Where-Object { $_.StartTime -le $x.StartTime -and $_.EndTime -gt $x.StartTime }).Count
@@ -346,35 +345,35 @@ Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
         $max | Should -Be 2
     }
 
-    It 'appelle OnCompleted une fois par travail' {
+    It 'calls OnCompleted once per job' {
         $jobs = @(1..4 | ForEach-Object { @{ Name = "j$_"; Command = 'exit /b 0' } })
         $seen = New-Object 'System.Collections.Generic.List[string]'
         $null = Invoke-CommandPool -Jobs $jobs -MaxConcurrency 2 -OnCompleted { param($res) $seen.Add($res.Name) }
         $seen.Count | Should -Be 4
     }
 
-    It 'appelle OnProgress avant la premiere fin' {
+    It 'calls OnProgress before the first completion' {
         $states = New-Object 'System.Collections.Generic.List[object]'
         $jobs = @(
-            @{ Name = 'lent'; Command = 'ping -n 3 127.0.0.1 >nul' }
-            @{ Name = 'attente'; Command = 'exit /b 0' }
+            @{ Name = 'slow'; Command = 'ping -n 3 127.0.0.1 >nul' }
+            @{ Name = 'waiting'; Command = 'exit /b 0' }
         )
         $r = @(Invoke-CommandPool -Jobs $jobs -MaxConcurrency 1 -OnProgress { param($state) $states.Add($state) })
         @($r | Where-Object { -not $_.Success }).Count | Should -Be 0
         $early = @($states | Where-Object { $_.Completed -eq 0 -and $_.Running.Count -eq 1 -and $_.Pending -eq 1 })
         $early.Count | Should -BeGreaterOrEqual 2
-        $early[0].Running[0].Name | Should -Be 'lent'
+        $early[0].Running[0].Name | Should -Be 'slow'
         $early[-1].Running[0].Duration | Should -BeGreaterThan $early[0].Running[0].Duration
     }
 
-    It 'honore WorkingDirectory' {
+    It 'honors WorkingDirectory' {
         $path = Join-Path $TestDrive 'pool-wd'
         New-Item -ItemType Directory -Path $path -Force | Out-Null
         $r = @(Invoke-CommandPool -Jobs @(@{ Name = 'cd'; Command = 'cd'; WorkingDirectory = $path }) -MaxConcurrency 1)
         $r[0].Output | Should -Match ([regex]::Escape('pool-wd'))
     }
 
-    It 'Environment surcharge l''heritage' {
+    It 'Environment overrides inherited variables' {
         $saved = $env:PYTHONIOENCODING
         $env:PYTHONIOENCODING = 'cp1252'
         try {
@@ -384,7 +383,7 @@ Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
         finally { $env:PYTHONIOENCODING = $saved }
     }
 
-    It 'la console visible publie le code avant la pause, et ne pause que sur echec' -TestCases @(
+    It 'the visible console publishes the code before the pause, and only pauses on failure' -TestCases @(
         @{ Code = 0 }, @{ Code = 3 }
     ) {
         $files = & (Get-Module PS-Python-Utilities) { param($c) New-VisibleCommandScript -Command "exit /b $c" } $Code
@@ -406,9 +405,9 @@ Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
                 while (-not [IO.File]::Exists($files.ExitCodeFile) -and $watch.Elapsed.TotalSeconds -lt 5) {
                     Start-Sleep -Milliseconds 20
                 }
-                [IO.File]::Exists($files.ExitCodeFile) | Should -BeTrue -Because 'le code est publie avant l''acquittement'
+                [IO.File]::Exists($files.ExitCodeFile) | Should -BeTrue -Because 'the code is published before the acknowledgment'
             }
-            # Acquittement simule : aucune saisie demandee.
+            # Simulated acknowledgment: no input required.
             if (-not $process.HasExited) {
                 $process.StandardInput.WriteLine('x')
                 $process.StandardInput.Close()
@@ -416,7 +415,7 @@ Describe 'Invoke-CommandPool' -Skip:(-not $script:OnWindows) {
             $process.WaitForExit(10000) | Should -BeTrue
             $process.ExitCode | Should -Be $Code
             [int](Get-Content -LiteralPath $files.ExitCodeFile -Raw) | Should -Be $Code
-            ($stdout.Result -match 'Appuyez sur une touche pour fermer') | Should -Be ($Code -ne 0)
+            ($stdout.Result -match 'Press any key to close') | Should -Be ($Code -ne 0)
         }
         finally {
             if ($process) {

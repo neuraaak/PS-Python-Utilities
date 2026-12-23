@@ -75,10 +75,10 @@
             ProjectUri   = 'https://github.com/neuraaak/PS-Python-Utilities'
             ReleaseNotes = @'
 0.1.0
-- Premiere version : detection de projet Python, creation et mise a jour
-  d'environnements virtuels (uv, a defaut venv/pip), compilation par build.py.
-- Invoke-CommandPool : execution parallele des commandes planifiees, sous
-  plafond de concurrence.
+- First release: Python project detection, virtual environment creation and
+  update (uv, falling back to venv/pip), builds through build.py.
+- Invoke-CommandPool: parallel execution of the planned commands, under a
+  concurrency cap.
 '@
         }
     }
