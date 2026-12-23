@@ -23,10 +23,10 @@ function Get-RequirementsFile {
     $uvLock = Join-Path -Path $ProjectFolder -ChildPath "uv.lock"
     $requirementsTxt = Join-Path -Path $ProjectFolder -ChildPath "requirements.txt"
 
-    if (Test-Path $uvLock) {
+    if (Test-Path -LiteralPath $uvLock) {
         return $uvLock
     }
-    elseif (Test-Path $requirementsTxt) {
+    elseif (Test-Path -LiteralPath $requirementsTxt) {
         return $requirementsTxt
     }
     else {
@@ -53,13 +53,13 @@ function Get-PythonProjectFile {
     $pyprojectToml = Join-Path -Path $ProjectFolder -ChildPath "pyproject.toml"
     $uvLock = Join-Path -Path $ProjectFolder -ChildPath "uv.lock"
 
-    if (Test-Path $pyprojectToml) {
+    if (Test-Path -LiteralPath $pyprojectToml) {
         return @{
             Path = $pyprojectToml
             Type = "pyproject.toml"
         }
     }
-    elseif (Test-Path $uvLock) {
+    elseif (Test-Path -LiteralPath $uvLock) {
         return @{
             Path = $uvLock
             Type = "uv.lock"
@@ -87,7 +87,7 @@ function Test-ValidVirtualEnvironment {
     $pythonExe = Join-Path -Path $venvPath -ChildPath "Scripts\python.exe"
 
     # Check if .venv exists and contains python.exe
-    if ((Test-Path $venvPath -PathType Container) -and (Test-Path $pythonExe -PathType Leaf)) {
+    if ((Test-Path -LiteralPath $venvPath -PathType Container) -and (Test-Path -LiteralPath $pythonExe -PathType Leaf)) {
         return $true
     }
 
@@ -110,7 +110,7 @@ function Get-PythonBuildScriptFile {
 
     $buildPy = Join-Path -Path $ProjectFolder -ChildPath "build.py"
 
-    if (Test-Path $buildPy -PathType Leaf) {
+    if (Test-Path -LiteralPath $buildPy -PathType Leaf) {
         return @{
             Path = $buildPy
             Type = "build.py"

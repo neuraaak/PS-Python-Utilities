@@ -116,6 +116,43 @@ Describe 'Detection de projet' {
     }
 }
 
+Describe 'Chemins speciaux' {
+    BeforeAll {
+        Mock -ModuleName PS-Python-Utilities Test-UvAvailable { $true }
+    }
+
+    It 'traite les crochets comme des caracteres litteraux' {
+        $path = New-FakeProject -Name 'projet [x]'
+        Set-Content -LiteralPath (Join-Path $path 'pyproject.toml') -Value ''
+
+        (Get-PythonProjectFile -ProjectFolder $path).Type | Should -Be 'pyproject.toml'
+        Get-RequirementsFile -ProjectFolder $path | Should -Not -BeNullOrEmpty
+        Test-ValidVirtualEnvironment -ProjectFolder $path | Should -BeTrue
+        (Test-PythonProjectStatus -FolderPath $path).VenvExists | Should -BeTrue
+        (Test-PythonBuildStatus -FolderPath $path).CanBuild | Should -BeTrue
+        (Get-VirtualEnvironmentInfo -FolderPath $path).Exists | Should -BeTrue
+        (Get-PythonBuildInfo -FolderPath $path).HasVenv | Should -BeTrue
+        (New-PythonVirtualEnvironment -FolderPath $path -Silent).Tool | Should -Be 'existing'
+        (Get-PythonBuildCommand -FolderPath $path).CanRun | Should -BeTrue
+        (Get-PythonUpdateCommand -FolderPath $path).CanRun | Should -BeTrue
+    }
+
+    It 'refuse un chemin que cmd.exe developperait' {
+        $path = New-FakeProject -Name 'projet %TEMP%'
+        foreach ($result in @(
+                (New-PythonVirtualEnvironment -FolderPath $path -Silent),
+                (Get-PythonBuildCommand -FolderPath $path),
+                (Get-PythonUpdateCommand -FolderPath $path)
+            )) {
+            $result.Message | Should -Match 'cmd\.exe would expand'
+        }
+    }
+
+    It 'accepte un % isole' {
+        (Get-PythonBuildCommand -FolderPath (New-FakeProject -Name 'projet 100%')).CanRun | Should -BeTrue
+    }
+}
+
 Describe 'Liste d''exclusion' {
     It 'Test-ShouldExcludeFolder accepte les jokers' {
         Test-ShouldExcludeFolder -FolderName 'pkg.egg-info' -ExclusionList (Get-DefaultExcludedFolders) | Should -BeTrue
@@ -128,6 +165,12 @@ Describe 'Liste d''exclusion' {
         $result = New-PythonVirtualEnvironment -FolderPath $path -Silent -ExclusionList @('mais*')
         $result.Success | Should -BeFalse
         $result.Message | Should -Match 'exclusion'
+    }
+
+    It 'une liste vide desactive les exclusions' {
+        Test-ShouldExcludeFolder -FolderName 'build' -ExclusionList @() | Should -BeFalse
+        $path = New-FakeProject -Name 'build'
+        (New-PythonVirtualEnvironment -FolderPath $path -Silent -ExclusionList @()).Success | Should -BeTrue
     }
 }
 
@@ -206,6 +249,12 @@ Describe 'Planification' {
         It 'Get-PythonUpdateCommand -UpgradePackage cible chaque paquet' {
             $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-pkg' -UvLock) -UpgradePackage 'a; b'
             $plan.Command | Should -Match '--upgrade-package "a" --upgrade-package "b"'
+        }
+
+        It 'Get-PythonUpdateCommand refuse un -UpgradePackage sans nom de paquet' {
+            $plan = Get-PythonUpdateCommand -FolderPath (New-FakeProject -Name 'plan-nopkg' -UvLock) -UpgradePackage ' ; '
+            $plan.CanRun | Should -BeFalse
+            $plan.Message | Should -Match 'no package name'
         }
 
         It 'les plans imposent PYTHONIOENCODING=utf-8' {

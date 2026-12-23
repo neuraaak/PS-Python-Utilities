@@ -59,14 +59,14 @@ function Get-PythonBuildCommand {
 
     try {
         # Step 1: Validate that FolderPath exists
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             $result.Message = "Folder does not exist: $FolderPath"
             Write-Verbose $result.Message
             return $result
         }
 
         # Resolve to absolute path
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
         $folderName = Split-Path -Leaf $resolvedPath
         $result.ProjectPath = $resolvedPath
 
@@ -75,6 +75,12 @@ function Get-PythonBuildCommand {
         $shouldExclude = Test-ShouldExcludeFolder -FolderName $folderName -ExclusionList $exclusionList
         if ($shouldExclude) {
             $result.Message = "Folder is in exclusion list: $folderName"
+            Write-Verbose $result.Message
+            return $result
+        }
+
+        if (Test-CmdExpandablePath -Path $resolvedPath) {
+            $result.Message = "Path contains a %...% sequence that cmd.exe would expand: $resolvedPath"
             Write-Verbose $result.Message
             return $result
         }
@@ -89,7 +95,7 @@ function Get-PythonBuildCommand {
 
         # Step 4: Check if .venv exists and is valid
         $venvPath = Join-Path -Path $resolvedPath -ChildPath ".venv"
-        $venvExists = Test-Path $venvPath -PathType Container
+        $venvExists = Test-Path -LiteralPath $venvPath -PathType Container
 
         if (-not $venvExists) {
             $result.Message = "Virtual environment not found at: $venvPath"
@@ -99,7 +105,7 @@ function Get-PythonBuildCommand {
 
         # Step 5: Check if python.exe exists in venv
         $pythonExe = Join-Path $venvPath "Scripts\python.exe"
-        if (-not (Test-Path $pythonExe)) {
+        if (-not (Test-Path -LiteralPath $pythonExe)) {
             $result.Message = "python.exe not found in venv: $pythonExe"
             Write-Verbose $result.Message
             return $result
@@ -337,11 +343,11 @@ function Test-PythonBuildStatus {
 
     try {
         # Validate folder exists
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             return $status
         }
 
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
 
         # Check for build.py
         $buildFile = Get-PythonBuildScriptFile -ProjectFolder $resolvedPath
@@ -352,12 +358,12 @@ function Test-PythonBuildStatus {
 
         # Check for .venv
         $venvPath = Join-Path -Path $resolvedPath -ChildPath ".venv"
-        if (Test-Path $venvPath -PathType Container) {
+        if (Test-Path -LiteralPath $venvPath -PathType Container) {
             $status.HasVenv = $true
 
             # Check for python.exe
             $pythonExe = Join-Path $venvPath "Scripts\python.exe"
-            if (Test-Path $pythonExe -PathType Leaf) {
+            if (Test-Path -LiteralPath $pythonExe -PathType Leaf) {
                 $status.HasPython = $true
             }
         }
@@ -400,11 +406,11 @@ function Get-PythonBuildInfo {
     )
 
     try {
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             return $null
         }
 
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
 
         # Check for build.py
         $buildFile = Get-PythonBuildScriptFile -ProjectFolder $resolvedPath
@@ -420,8 +426,8 @@ function Get-PythonBuildInfo {
             BuildFile        = $buildFile.Path
             VenvPath         = $venvPath
             BuildOutputPath  = $buildPath
-            HasVenv          = Test-Path $venvPath -PathType Container
-            HasBuildOutput   = Test-Path $buildPath -PathType Container
+            HasVenv          = Test-Path -LiteralPath $venvPath -PathType Container
+            HasBuildOutput   = Test-Path -LiteralPath $buildPath -PathType Container
             PythonExecutable = Join-Path $venvPath "Scripts\python.exe"
         }
 

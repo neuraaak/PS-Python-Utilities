@@ -123,7 +123,14 @@ et le même code en 5.1 et en 7.
 Les dossiers dont le nom figure dans `Get-DefaultExcludedFolders`
 (`node_modules`, `.venv`, `build`, `dist`, `*.egg-info`, …) sont refusés.
 Cela évite de traiter un dossier technique comme un projet lors d'un parcours
-récursif. `New-PythonVirtualEnvironment -ExclusionList` remplace cette liste.
+récursif. `New-PythonVirtualEnvironment -ExclusionList` remplace cette liste ;
+`-ExclusionList @()` désactive les exclusions.
+
+### Chemins refusés
+
+Un chemin qui contient une séquence `%...%` (`C:\Dev\%TEMP%`) est refusé avec un
+`Message` : `cmd.exe` la remplacerait par la variable d'environnement, même
+entre guillemets.
 
 ## Développement
 

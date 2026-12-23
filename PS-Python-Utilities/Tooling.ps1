@@ -100,6 +100,7 @@ function Test-ShouldExcludeFolder {
         [string]$FolderName,
 
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [string[]]$ExclusionList
     )
 
@@ -110,6 +111,22 @@ function Test-ShouldExcludeFolder {
     }
 
     return $false
+}
+
+<#
+.SYNOPSIS
+    Checks if cmd.exe would expand part of a path as an environment variable.
+.DESCRIPTION
+    Quotes do not stop %NAME% expansion, and the venv's activate.bat embeds the
+    path too: such a path cannot be passed on safely. Internal, not exported.
+#>
+function Test-CmdExpandablePath {
+    param (
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    return ($Path -match '%[^%]+%')
 }
 
 <#

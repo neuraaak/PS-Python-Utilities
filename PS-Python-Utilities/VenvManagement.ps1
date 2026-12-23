@@ -73,20 +73,26 @@ function New-PythonVirtualEnvironment {
 
     try {
         # Step 1: Validate that FolderPath exists
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             $result.Message = "Folder does not exist: $FolderPath"
             Write-Verbose $result.Message
             return $result
         }
 
         # Resolve to absolute path
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
         $folderName = Split-Path -Leaf $resolvedPath
 
         # Step 1.5: Check if folder is in exclusion list
         $shouldExclude = Test-ShouldExcludeFolder -FolderName $folderName -ExclusionList $ExclusionList
         if ($shouldExclude) {
             $result.Message = "Folder is in exclusion list: $folderName"
+            Write-Verbose $result.Message
+            return $result
+        }
+
+        if (Test-CmdExpandablePath -Path $resolvedPath) {
+            $result.Message = "Path contains a %...% sequence that cmd.exe would expand: $resolvedPath"
             Write-Verbose $result.Message
             return $result
         }
@@ -103,7 +109,7 @@ function New-PythonVirtualEnvironment {
 
         # Step 3: Check if .venv already exists
         $venvPath = Join-Path -Path $resolvedPath -ChildPath ".venv"
-        $venvExists = Test-Path $venvPath -PathType Container
+        $venvExists = Test-Path -LiteralPath $venvPath -PathType Container
 
         if ($venvExists) {
             $result.Success = $true
@@ -201,7 +207,7 @@ function New-PythonVirtualEnvironment {
             }
 
             # Verify venv was created
-            if (-not (Test-Path $venvPath -PathType Container)) {
+            if (-not (Test-Path -LiteralPath $venvPath -PathType Container)) {
                 $result.Message = "Virtual environment folder was not created despite successful command execution"
                 Write-Verbose $result.Message
                 return $result
@@ -270,11 +276,11 @@ function Test-PythonProjectStatus {
 
     try {
         # Validate folder exists
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             return $status
         }
 
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
 
         # Check for project file
         $projectFile = Get-PythonProjectFile -ProjectFolder $resolvedPath
@@ -291,7 +297,7 @@ function Test-PythonProjectStatus {
 
         # Check for .venv
         $venvPath = Join-Path -Path $resolvedPath -ChildPath ".venv"
-        if (Test-Path $venvPath -PathType Container) {
+        if (Test-Path -LiteralPath $venvPath -PathType Container) {
             $status.VenvExists = $true
             $status.VenvPath = $venvPath
         }
@@ -331,14 +337,14 @@ function Get-VirtualEnvironmentInfo {
     )
 
     try {
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             return $null
         }
 
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
         $venvPath = Join-Path -Path $resolvedPath -ChildPath ".venv"
 
-        if (-not (Test-Path $venvPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $venvPath -PathType Container)) {
             return $null
         }
 
@@ -427,14 +433,14 @@ function Get-PythonUpdateCommand {
 
     try {
         # Step 1: Validate that FolderPath exists
-        if (-not (Test-Path $FolderPath -PathType Container)) {
+        if (-not (Test-Path -LiteralPath $FolderPath -PathType Container)) {
             $result.Message = "Folder does not exist: $FolderPath"
             Write-Verbose $result.Message
             return $result
         }
 
         # Resolve to absolute path
-        $resolvedPath = (Resolve-Path $FolderPath).Path
+        $resolvedPath = (Resolve-Path -LiteralPath $FolderPath).Path
         $folderName = Split-Path -Leaf $resolvedPath
 
         # Step 2: Check if folder is in exclusion list
@@ -442,6 +448,12 @@ function Get-PythonUpdateCommand {
         $shouldExclude = Test-ShouldExcludeFolder -FolderName $folderName -ExclusionList $exclusionList
         if ($shouldExclude) {
             $result.Message = "Folder is in exclusion list: $folderName"
+            Write-Verbose $result.Message
+            return $result
+        }
+
+        if (Test-CmdExpandablePath -Path $resolvedPath) {
+            $result.Message = "Path contains a %...% sequence that cmd.exe would expand: $resolvedPath"
             Write-Verbose $result.Message
             return $result
         }
@@ -458,7 +470,7 @@ function Get-PythonUpdateCommand {
 
         # Step 4: Check if .venv exists
         $venvPath = Join-Path -Path $resolvedPath -ChildPath ".venv"
-        $venvExists = Test-Path $venvPath -PathType Container
+        $venvExists = Test-Path -LiteralPath $venvPath -PathType Container
 
         if (-not $venvExists) {
             $result.Message = "Virtual environment not found at: $venvPath"
@@ -493,6 +505,11 @@ function Get-PythonUpdateCommand {
             if ($UpgradePackage) {
                 # One or more packages (semicolon-separated)
                 $packageList = @($UpgradePackage -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+                if ($packageList.Count -eq 0) {
+                    $result.Message = "UpgradePackage contains no package name: '$UpgradePackage'"
+                    Write-Verbose $result.Message
+                    return $result
+                }
 
                 if ($isUvLock -and $useUv) {
                     # uv.lock: update lockfile for each package, then sync
