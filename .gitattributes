@@ -1,24 +1,23 @@
-# Normalisation par defaut : git decide, stockage en LF.
+# Default normalization: git decides, stored as LF.
 * text=auto
 
-# Sources PowerShell : CRLF garanti dans l'arbre de travail, quelle que soit la
-# configuration core.autocrlf du poste qui clone. L'epinglage sert la COHERENCE
-# du depot, pas le moteur : sans lui, l'arbre de travail derive fichier par
-# fichier au gre des outils qui les editent, et on se retrouve avec des
-# fichiers mixtes.
+# PowerShell sources: CRLF guaranteed in the working tree, whatever the
+# core.autocrlf setting of the cloning machine. The pinning is for repository
+# CONSISTENCY, not for the engine: without it, the working tree drifts file by
+# file depending on the tools that edit them, and ends up with mixed files.
 *.ps1  text eol=crlf
 *.psm1 text eol=crlf
 *.psd1 text eol=crlf
 
-# Encodage : UTF-8 AVEC BOM pour tous les .ps1/.psm1/.psd1. Le module se charge
-# aussi sous Windows PowerShell 5.1, qui lit un fichier sans BOM dans la page de
-# code ANSI : le moindre accent y devient illisible. Verifie par la CI et par
+# Encoding: UTF-8 WITH BOM for every .ps1/.psm1/.psd1. The module also loads
+# under Windows PowerShell 5.1, which reads a file without a BOM in the ANSI
+# code page: any accented character becomes unreadable. Checked by CI and by
 # .editorconfig (charset).
 
-# Documentation : LF, c'est ce qu'attendent les rendus web.
+# Documentation: LF, which is what web renderers expect.
 *.md text eol=lf
 
-# Fichiers a ne jamais convertir.
+# Files that must never be converted.
 *.png binary
 *.jpg binary
 *.ico binary

@@ -1,54 +1,54 @@
 ﻿<#
-    Configuration PSScriptAnalyzer de PS-Python-Utilities.
+    PSScriptAnalyzer configuration for PS-Python-Utilities.
 
-    Detectee automatiquement par l'extension PowerShell de VS Code : c'est la
-    valeur par defaut de `powershell.scriptAnalysis.settingsPath`, a condition
-    d'ouvrir CE dossier comme racine du workspace. Sinon, pointer explicitement :
+    Detected automatically by the VS Code PowerShell extension: it is the
+    default value of `powershell.scriptAnalysis.settingsPath`, provided THIS
+    folder is opened as the workspace root. Otherwise, point to it explicitly:
 
         "powershell.scriptAnalysis.settingsPath": "PS-Python-Utilities/PSScriptAnalyzerSettings.psd1"
 
-    Le meme fichier sert au formatage : les regles PSPlaceOpenBrace & consorts
-    sont celles qu'appliquent `Invoke-Formatter` ET le formateur de l'extension,
-    ce qui evite qu'un formatage a la main diverge de ce que verifie le lint.
+    The same file drives formatting: PSPlaceOpenBrace and related rules are the
+    ones applied by `Invoke-Formatter` AND by the extension's formatter, so
+    manual formatting cannot drift from what the lint checks.
 
-    Style retenu : Stroustrup (accolade ouvrante en fin de ligne, `else` et
-    `catch` sur leur propre ligne), 4 espaces. Memes regles que PS5-Core et
-    PS7-Core.
+    Chosen style: Stroustrup (opening brace at end of line, `else` and `catch`
+    on their own line), 4 spaces. Same rules as PS5-Core and PS7-Core.
 #>
 
 @{
-    # Les regles par defaut, moins les exclusions ci-dessous.
+    # The default rules, minus the exclusions below.
     IncludeDefaultRules = $true
 
     ExcludeRules        = @(
-        # Le module ne fait aucune sortie console. Write-Host n'apparait que
-        # dans scripts/, dont c'est le role : afficher un rapport de controle.
+        # The module never writes to the console. Write-Host only appears in
+        # scripts/, whose job it is: displaying a check report.
         'PSAvoidUsingWriteHost',
 
-        # New-PythonVirtualEnvironment et Update-PythonVirtualEnvironment
-        # n'exposent pas -WhatIf : leur contrat est de renvoyer un resultat
-        # structure, et l'appelant decide avant d'appeler (Test-*Status,
-        # Get-Python*Command planifient sans rien executer).
+        # New-PythonVirtualEnvironment and Update-PythonVirtualEnvironment do
+        # not expose -WhatIf: their contract is to return a structured result,
+        # and the caller decides before calling (Test-*Status and
+        # Get-Python*Command plan without running anything).
         'PSUseShouldProcessForStateChangingFunctions',
 
-        # Severity Information, et se declenche sur des fonctions dont le type
-        # de retour est deja documente dans l'aide.
+        # Information severity, and it fires on functions whose return type is
+        # already documented in the help.
         'PSUseOutputTypeCorrectly',
 
-        # Get-DefaultExcludedFolders renvoie une liste, et le pluriel le dit.
-        # La renommer casserait les appelants sans rien clarifier.
+        # Get-DefaultExcludedFolders returns a list, and the plural says so.
+        # Renaming it would break callers without clarifying anything.
         'PSUseSingularNouns'
     )
 
-    # Volontairement LAISSEES ACTIVES :
-    #   PSAvoidUsingEmptyCatchBlock       attrape les vrais oublis.
-    #   PSReviewUnusedParameter           trouve les parametres morts.
+    # Deliberately LEFT ENABLED:
+    #   PSAvoidUsingEmptyCatchBlock       catches real oversights.
+    #   PSReviewUnusedParameter           finds dead parameters.
 
     Rules               = @{
 
-        # --- Formatage : accolades -------------------------------------
-        # OnSameLine + NewLineAfter sur la fermante = Stroustrup. En OTBS, le
-        # `else` remonterait coller la fermante, ce que ce depot ne fait pas.
+        # --- Formatting: braces ---------------------------------------
+        # OnSameLine + NewLineAfter on the closing brace = Stroustrup. With
+        # OTBS, `else` would move up next to the closing brace, which this
+        # repository does not do.
         PSPlaceOpenBrace           = @{
             Enable             = $true
             OnSameLine         = $true
@@ -63,7 +63,7 @@
             NoEmptyLineBefore  = $false
         }
 
-        # --- Formatage : indentation et espaces ------------------------
+        # --- Formatting: indentation and whitespace --------------------
         PSUseConsistentIndentation = @{
             Enable              = $true
             Kind                = 'space'
@@ -79,23 +79,22 @@
             CheckPipe       = $true
             CheckSeparator  = $true
 
-            # $false, et ce n'est PAS un oubli : CheckOperator exige un espace
-            # unique autour de `=`, ce qui defait l'alignement que
-            # PSAlignAssignmentStatement pose juste en dessous. Les deux regles
-            # se contredisent ; ce depot aligne, donc celle-ci cede.
+            # $false, and this is NOT an oversight: CheckOperator requires a
+            # single space around `=`, which undoes the alignment that
+            # PSAlignAssignmentStatement sets just below. The two rules
+            # contradict each other; this repository aligns, so this one yields.
             CheckOperator   = $false
         }
 
-        # Les hashtables de ce depot sont alignees sur le `=` : la regle
-        # entretient cet alignement au lieu de le defaire a chaque formatage.
+        # Hashtables in this repository are aligned on `=`: the rule maintains
+        # that alignment instead of undoing it on every format.
         PSAlignAssignmentStatement = @{
             Enable         = $true
             CheckHashtable = $true
         }
 
-        # Desactivee : la regle reclame de reecrire l'operateur `-eq` en `EQ`,
-        # ce qui n'est pas une correction de casse mais un defaut connu de son
-        # implementation.
+        # Disabled: the rule asks to rewrite the `-eq` operator as `EQ`, which
+        # is not a casing fix but a known defect of its implementation.
         PSUseCorrectCasing         = @{
             Enable = $false
         }

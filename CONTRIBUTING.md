@@ -1,62 +1,62 @@
-# Contribuer à PS-Python-Utilities
+# Contributing to PS-Python-Utilities
 
-Toute contribution passe par une **pull request** vers `main`, documentation
-comprise. Seul le propriétaire du dépôt peut pousser directement sur `main`.
+Every contribution goes through a **pull request** to `main`, documentation
+included. Only the repository owner can push directly to `main`.
 
-## Démarrer
+## Getting started
 
-1. Vérifier les issues et pull requests existantes. Pour un changement
-   important, discuter du comportement attendu avant de le coder.
-2. Créer une branche depuis `main` à jour, limitée à un seul sujet.
-3. Installer les outils de développement, dans **chacun** des deux moteurs
-   (Windows PowerShell 5.1 et PowerShell 7) :
+1. Check the existing issues and pull requests. For a significant change,
+   discuss the expected behavior before coding it.
+2. Create a branch from an up-to-date `main`, limited to a single topic.
+3. Install the development tools in **each** of the two engines
+   (Windows PowerShell 5.1 and PowerShell 7):
 
    ```powershell
    Install-Module Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Scope CurrentUser -Force -SkipPublisherCheck
    Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
    ```
 
-4. Facultatif : activer les hooks git avec [pre-commit](https://pre-commit.com/)
-   (`pre-commit install`). Ils lancent les mêmes contrôles que la CI, sous
+4. Optional: enable the git hooks with [pre-commit](https://pre-commit.com/)
+   (`pre-commit install`). They run the same checks as CI, under
    PowerShell 7.
 
-## Vérifier
+## Checking your changes
 
 ```powershell
 pwsh -NoProfile -File scripts/Invoke-Check.ps1
 powershell -NoProfile -File scripts/Invoke-Check.ps1
 ```
 
-Ce script enchaîne les contrôles rejoués par la CI sur les deux moteurs ;
-`-Task` en isole un :
+This script runs all the checks that CI replays on both engines; `-Task` runs
+a single one:
 
-| Tâche      | Contrôle                                                     |
+| Task       | Check                                                        |
 | ---------- | ------------------------------------------------------------ |
-| `Encoding` | BOM UTF-8 sur toutes les sources PowerShell                  |
-| `Version`  | Version du manifeste décrite dans `CHANGELOG.md` et `ReleaseNotes` |
-| `Lint`     | PSScriptAnalyzer, échec sur la sévérité `Error`              |
-| `Test`     | Suite Pester                                                 |
+| `Encoding` | UTF-8 BOM on every PowerShell source                         |
+| `Version`  | Manifest version described in `CHANGELOG.md` and `ReleaseNotes` |
+| `Lint`     | PSScriptAnalyzer, fails on `Error` severity                  |
+| `Test`     | Pester suite                                                 |
 
-Pour vérifier le package lui-même (PowerShell 7.4+) :
+To verify the package itself (PowerShell 7.4+):
 
 ```powershell
 pwsh -NoProfile -File scripts/Build-Package.ps1
 ```
 
-## Règles du projet
+## Project rules
 
-- Une fonction publique s'ajoute à `FunctionsToExport` du manifeste, sinon
-  elle n'est pas visible à l'import.
-- Le code reste compatible Windows PowerShell 5.1.
-- Une correction de bug vient avec un test qui échoue sans elle.
-- Un changement de comportement met à jour le README et `CHANGELOG.md`.
+- A public function must be added to `FunctionsToExport` in the manifest,
+  otherwise it is not visible on import.
+- The code stays compatible with Windows PowerShell 5.1.
+- A bug fix comes with a test that fails without it.
+- A behavior change updates the README and `CHANGELOG.md`.
 
-## Ouvrir la pull request
+## Opening the pull request
 
-Les messages de commit suivent
-[Conventional Commits](https://www.conventionalcommits.org/fr/) : les notes de
-release en sont tirées. La description indique le problème, le changement
-proposé, la façon de le vérifier et les contrôles non lancés, avec la raison.
+Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/en/): the release
+notes are generated from them. The description states the problem, the proposed
+change, how to verify it, and any checks not run, with the reason.
 
-Pour une faille de sécurité, suivre [SECURITY.md](SECURITY.md) plutôt que
-d'ouvrir une issue publique.
+For a security vulnerability, follow [SECURITY.md](SECURITY.md) instead of
+opening a public issue.

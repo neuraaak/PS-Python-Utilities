@@ -1,54 +1,54 @@
 # AGENTS.md — PS-Python-Utilities
 
-Fichier de référence pour les agents IA travaillant sur ce dépôt.
-Lire entièrement avant toute modification.
+Reference file for AI agents working on this repository.
+Read it in full before making any change.
 
-## Identité du projet
+## Project identity
 
-| Champ          | Valeur                                                                |
+| Field          | Value                                                                 |
 | -------------- | --------------------------------------------------------------------- |
-| **Nom**        | PS-Python-Utilities                                                   |
-| **Version**    | `ModuleVersion` de `PS-Python-Utilities/PS-Python-Utilities.psd1`     |
-| **PowerShell** | 5.1 (Desktop) et 7.0+ (Core), Windows uniquement                      |
-| **Licence**    | MIT                                                                   |
+| **Name**       | PS-Python-Utilities                                                   |
+| **Version**    | `ModuleVersion` in `PS-Python-Utilities/PS-Python-Utilities.psd1`     |
+| **PowerShell** | 5.1 (Desktop) and 7.0+ (Core), Windows only                           |
+| **License**    | MIT                                                                   |
 | **PSGallery**  | <https://www.powershellgallery.com/packages/PS-Python-Utilities>      |
 
 ## Architecture
 
 ```text
-PS-Python-Utilities/       module publié : un manifeste, un .psm1 qui charge les .ps1
-├── ProjectDetection.ps1   fichiers projet et dépendances
-├── VenvManagement.ps1     création et mise à jour du .venv
-├── BuildManagement.ps1    compilation par build.py
-├── ProcessPool.ps1        Invoke-CommandPool : exécution parallèle sous plafond
-└── Tooling.ps1            présence de uv / python, liste d'exclusion
-scripts/                   contrôles, construction du package, version
+PS-Python-Utilities/       published module: one manifest, one .psm1 that loads the .ps1 files
+├── ProjectDetection.ps1   project and dependency files
+├── VenvManagement.ps1     .venv creation and update
+├── BuildManagement.ps1    builds through build.py
+├── ProcessPool.ps1        Invoke-CommandPool: capped parallel execution
+└── Tooling.ps1            uv / python availability, exclusion list
+scripts/                   checks, package build, version
 tests/                     Pester (*.Tests.ps1)
 ```
 
-## Commandes
+## Commands
 
 ```powershell
-pwsh -NoProfile -File scripts/Invoke-Check.ps1         # tous les contrôles de la CI
-powershell -NoProfile -File scripts/Invoke-Check.ps1   # idem sous Windows PowerShell 5.1
-pwsh -NoProfile -File scripts/Build-Package.ps1        # construit et vérifie le package
+pwsh -NoProfile -File scripts/Invoke-Check.ps1         # every CI check
+powershell -NoProfile -File scripts/Invoke-Check.ps1   # same under Windows PowerShell 5.1
+pwsh -NoProfile -File scripts/Build-Package.ps1        # builds and verifies the package
 ```
 
 ## Conventions
 
-- Sources PowerShell en UTF-8 **avec BOM** et CRLF.
-- Style Stroustrup, 4 espaces (`PSScriptAnalyzerSettings.psd1`).
-- Code compatible **5.1** : pas de `??`, `?.`, ternaire, `ForEach-Object -Parallel`
-  ni `ErrorMessage` sur les attributs de validation.
-- **Aucune sortie console** dans le module : résultats structurés uniquement.
-- Une fonction publique s'ajoute à `FunctionsToExport` du manifeste.
-- Aucune dépendance obligatoire.
-- Commits : [Conventional Commits](https://www.conventionalcommits.org/fr/),
-  en minuscules, `type(scope): message`.
+- PowerShell sources in UTF-8 **with BOM** and CRLF.
+- Stroustrup style, 4 spaces (`PSScriptAnalyzerSettings.psd1`).
+- **5.1**-compatible code: no `??`, `?.`, ternary, `ForEach-Object -Parallel`
+  or `ErrorMessage` on validation attributes.
+- **No console output** in the module: structured results only.
+- A public function must be added to `FunctionsToExport` in the manifest.
+- No mandatory dependency.
+- Commits: [Conventional Commits](https://www.conventionalcommits.org/en/),
+  in lowercase, `type(scope): message`.
 
-## À ne pas faire sans accord explicite
+## Do not do without explicit approval
 
-- Monter `ModuleVersion` : fusionnée sur `main`, une nouvelle version est
-  publiée sur la PowerShell Gallery, où elle ne peut plus être remplacée.
-- Modifier les workflows, déplacer un tag ou forcer un push.
-- Ajouter une dépendance ou retirer une fonction exportée.
+- Bump `ModuleVersion`: once merged into `main`, a new version is published to
+  the PowerShell Gallery, where it can no longer be replaced.
+- Change the workflows, move a tag or force a push.
+- Add a dependency or remove an exported function.

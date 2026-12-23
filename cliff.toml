@@ -4,7 +4,7 @@
 # https://git-cliff.org/docs/configuration
 #
 # Used by 02-tag-sync to write the GitHub Release notes (header and footer are
-# stripped there). CHANGELOG.md stays hand-written, in French.
+# stripped there). CHANGELOG.md stays hand-written.
 
 [changelog]
 header = """# Changelog\n

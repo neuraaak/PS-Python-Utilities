@@ -9,84 +9,79 @@
 
 _Reusable PowerShell module for Python projects: detection, virtual environments, builds._
 
-Module PowerShell pour gérer des projets Python : détection de projet,
-environnements virtuels et compilation par `build.py`. Il tourne sous
-**Windows PowerShell 5.1** et **PowerShell 7+**, sous **Windows uniquement**
-(il pilote `cmd.exe` et `.venv\Scripts`).
+PowerShell module for managing Python projects: project detection, virtual
+environments and builds through `build.py`. It runs on
+**Windows PowerShell 5.1** and **PowerShell 7+**, on **Windows only**
+(it drives `cmd.exe` and `.venv\Scripts`).
 
-## Contenu
+## Contents
 
 ```txt
-PS-Python-Utilities/       le module
+PS-Python-Utilities/       the module
 ├── ProjectDetection.ps1   pyproject.toml, uv.lock, requirements.txt, build.py
-├── VenvManagement.ps1     création et mise à jour du .venv
-├── BuildManagement.ps1    compilation par build.py
-├── ProcessPool.ps1        exécution parallèle des commandes planifiées
-└── Tooling.ps1            présence de uv / python, dossiers exclus
-tests/                     suite Pester
+├── VenvManagement.ps1     .venv creation and update
+├── BuildManagement.ps1    builds through build.py
+├── ProcessPool.ps1        parallel execution of the planned commands
+└── Tooling.ps1            uv / python availability, excluded folders
+tests/                     Pester suite
 ```
 
-## Prérequis
+## Requirements
 
-- Windows PowerShell **5.1** ou PowerShell **7.0+**.
-- [`uv`](https://docs.astral.sh/uv/) ou `python` dans le `PATH`. `uv` est
-  utilisé s'il est là. Sinon, le module passe par `python -m venv` et `pip`.
+- Windows PowerShell **5.1** or PowerShell **7.0+**.
+- [`uv`](https://docs.astral.sh/uv/) or `python` in the `PATH`. `uv` is used
+  when available. Otherwise, the module uses `python -m venv` and `pip`.
 
 ## Installation
-
-> Pas encore publié sur la PowerShell Gallery. En attendant, importer le
-> manifeste depuis un clone :
-> `Import-Module .\PS-Python-Utilities\PS-Python-Utilities.psd1`.
 
 ```powershell
 Install-Module -Name PS-Python-Utilities -Scope CurrentUser
 Import-Module PS-Python-Utilities
 ```
 
-## Fonctions
+## Functions
 
-| Fonction                          | Rôle                                                               |
+| Function                          | Purpose                                                            |
 | --------------------------------- | ------------------------------------------------------------------ |
-| `Get-PythonProjectFile`           | `pyproject.toml`, à défaut `uv.lock`, ou `$null`                   |
-| `Get-RequirementsFile`            | `uv.lock`, à défaut `requirements.txt`, ou `$null`                 |
-| `Get-PythonBuildScriptFile`       | `build.py`, ou `$null`                                             |
-| `Test-ValidVirtualEnvironment`    | `.venv` présent avec son `python.exe`                              |
-| `Test-PythonProjectStatus`        | fichier projet trouvé, `.venv` présent                             |
-| `Get-VirtualEnvironmentInfo`      | chemins du `.venv` (activation, `python.exe`, `pip.exe`)           |
-| `New-PythonVirtualEnvironment`    | crée le `.venv` (`uv venv`, à défaut `python -m venv`)             |
-| `Get-PythonUpdateCommand`         | planifie la mise à jour des dépendances, sans l'exécuter           |
-| `Update-PythonVirtualEnvironment` | met à jour les dépendances (`uv sync`, `uv pip` ou `pip`)          |
-| `Test-PythonBuildStatus`          | `build.py` et `.venv` présents                                     |
-| `Get-PythonBuildInfo`             | chemins de compilation (`build.py`, `.venv`, dossier `build`)      |
-| `Get-PythonBuildCommand`          | planifie la compilation, sans l'exécuter                           |
-| `Invoke-PythonBuild`              | lance `build.py` dans le `.venv` (`uv run`, à défaut `python`)     |
-| `Invoke-CommandPool`              | exécute des commandes `cmd.exe` en parallèle, sous plafond         |
-| `Test-PythonAvailable`            | `python` dans le `PATH`                                            |
-| `Test-UvAvailable`                | `uv` dans le `PATH`                                                |
-| `Get-DefaultExcludedFolders`      | liste des dossiers exclus par défaut                               |
-| `Test-ShouldExcludeFolder`        | un nom de dossier correspond-il à la liste (jokers acceptés)       |
+| `Get-PythonProjectFile`           | `pyproject.toml`, falling back to `uv.lock`, or `$null`            |
+| `Get-RequirementsFile`            | `uv.lock`, falling back to `requirements.txt`, or `$null`          |
+| `Get-PythonBuildScriptFile`       | `build.py`, or `$null`                                             |
+| `Test-ValidVirtualEnvironment`    | `.venv` present with its `python.exe`                              |
+| `Test-PythonProjectStatus`        | project file found, `.venv` present                                |
+| `Get-VirtualEnvironmentInfo`      | `.venv` paths (activation, `python.exe`, `pip.exe`)                |
+| `New-PythonVirtualEnvironment`    | creates the `.venv` (`uv venv`, falling back to `python -m venv`)  |
+| `Get-PythonUpdateCommand`         | plans the dependency update without running it                     |
+| `Update-PythonVirtualEnvironment` | updates the dependencies (`uv sync`, `uv pip` or `pip`)            |
+| `Test-PythonBuildStatus`          | `build.py` and `.venv` present                                     |
+| `Get-PythonBuildInfo`             | build paths (`build.py`, `.venv`, `build` folder)                  |
+| `Get-PythonBuildCommand`          | plans the build without running it                                 |
+| `Invoke-PythonBuild`              | runs `build.py` in the `.venv` (`uv run`, falling back to `python`) |
+| `Invoke-CommandPool`              | runs `cmd.exe` commands in parallel, under a cap                   |
+| `Test-PythonAvailable`            | `python` in the `PATH`                                             |
+| `Test-UvAvailable`                | `uv` in the `PATH`                                                 |
+| `Get-DefaultExcludedFolders`      | list of folders excluded by default                                |
+| `Test-ShouldExcludeFolder`        | whether a folder name matches the list (wildcards accepted)        |
 
-## Contrat
+## Contract
 
-**Aucune sortie console.** Chaque fonction renvoie un résultat structuré, et
-l'affichage revient à l'appelant. Un échec ne lève pas d'exception : il revient
-avec `Success = $false` (ou `CanRun = $false`) et un `Message` qui en donne la
-raison.
+**No console output.** Every function returns a structured result, and display
+is left to the caller. A failure does not throw an exception: it comes back
+with `Success = $false` (or `CanRun = $false`) and a `Message` that gives the
+reason.
 
 ```powershell
-$result = New-PythonVirtualEnvironment -FolderPath 'C:\Dev\mon-projet' -Silent
+$result = New-PythonVirtualEnvironment -FolderPath 'C:\Dev\my-project' -Silent
 if (-not $result.Success) { Write-Warning $result.Message }
 ```
 
-Sans `-Silent`, chaque commande ouvre sa propre console. Avec `-Silent`, la
-fenêtre est masquée et la sortie capturée.
+Without `-Silent`, each command opens its own console. With `-Silent`, the
+window is hidden and the output captured.
 
-### Planifier sans exécuter
+### Planning without running
 
-`Get-PythonBuildCommand` et `Get-PythonUpdateCommand` font toutes les
-vérifications, puis renvoient la ligne de commande sans la lancer.
-`Invoke-CommandPool` exécute ensuite les commandes de plusieurs projets en
-parallèle :
+`Get-PythonBuildCommand` and `Get-PythonUpdateCommand` perform every check, then
+return the command line without running it. `Invoke-CommandPool` then runs the
+commands of several projects in parallel:
 
 ```powershell
 $jobs = foreach ($dir in Get-ChildItem 'C:\Dev' -Directory) {
@@ -96,52 +91,52 @@ $jobs = foreach ($dir in Get-ChildItem 'C:\Dev' -Directory) {
     }
 }
 $results = @(Invoke-CommandPool -Jobs @($jobs) -MaxConcurrency 4 -OnCompleted {
-        param($r) Write-Host "$($r.Name) : $(if ($r.Success) { 'OK' } else { $r.Message })"
+        param($r) Write-Host "$($r.Name): $(if ($r.Success) { 'OK' } else { $r.Message })"
     })
 ```
 
-`Environment` impose `PYTHONIOENCODING=utf-8`. Quand sa sortie est redirigée,
-Python retombe sur la page de code ANSI (cp1252) et s'arrête au premier
-caractère qu'elle ne sait pas écrire.
+`Environment` enforces `PYTHONIOENCODING=utf-8`. When its output is redirected,
+Python falls back to the ANSI code page (cp1252) and stops at the first
+character it cannot write.
 
-### Le pool de process
+### The process pool
 
-`Invoke-CommandPool` lance jusqu'à `-MaxConcurrency` process `cmd.exe /c`
-(4 par défaut) et démarre le travail suivant dès qu'un créneau se libère. Ce
-sont des process externes que le thread appelant attend : ni runspace ni job,
-et le même code en 5.1 et en 7.
+`Invoke-CommandPool` starts up to `-MaxConcurrency` `cmd.exe /c` processes
+(4 by default) and starts the next job as soon as a slot frees up. These are
+external processes that the calling thread waits for: no runspace, no job, and
+the same code on 5.1 and 7.
 
-- Les résultats sont renvoyés **dans l'ordre d'entrée**, pas dans l'ordre de
-  fin : `Success`, `ExitCode`, `Message`, `Output`, `ErrorOutput`, durées.
-- `-OnCompleted` et `-OnProgress` sont les points d'accroche de l'affichage.
-  Ils s'exécutent dans le thread appelant.
-- `-ShowWindow` ouvre une console par travail. En cas d'échec, elle attend
-  une touche avant de se fermer, mais le créneau est libéré sans attendre.
+- Results are returned **in input order**, not in completion order: `Success`,
+  `ExitCode`, `Message`, `Output`, `ErrorOutput`, durations.
+- `-OnCompleted` and `-OnProgress` are the hooks for display. They run in the
+  calling thread.
+- `-ShowWindow` opens one console per job. On failure, it waits for a key press
+  before closing, but the slot is freed without waiting.
 
-### Dossiers exclus
+### Excluded folders
 
-Les dossiers dont le nom figure dans `Get-DefaultExcludedFolders`
-(`node_modules`, `.venv`, `build`, `dist`, `*.egg-info`, …) sont refusés.
-Cela évite de traiter un dossier technique comme un projet lors d'un parcours
-récursif. `New-PythonVirtualEnvironment -ExclusionList` remplace cette liste ;
-`-ExclusionList @()` désactive les exclusions.
+Folders whose name appears in `Get-DefaultExcludedFolders` (`node_modules`,
+`.venv`, `build`, `dist`, `*.egg-info`, …) are rejected. This avoids treating a
+technical folder as a project during a recursive scan.
+`New-PythonVirtualEnvironment -ExclusionList` replaces this list;
+`-ExclusionList @()` disables the exclusions.
 
-### Chemins refusés
+### Rejected paths
 
-Un chemin qui contient une séquence `%...%` (`C:\Dev\%TEMP%`) est refusé avec un
-`Message` : `cmd.exe` la remplacerait par la variable d'environnement, même
-entre guillemets.
+A path that contains a `%...%` sequence (`C:\Dev\%TEMP%`) is rejected with a
+`Message`: `cmd.exe` would replace it with the environment variable, even inside
+quotes.
 
-## Développement
+## Development
 
 ```powershell
-pwsh -NoProfile -File scripts/Invoke-Check.ps1         # contrôles de la CI
-powershell -NoProfile -File scripts/Invoke-Check.ps1   # idem sous 5.1
-pwsh -NoProfile -File scripts/Build-Package.ps1        # construit et vérifie le package
+pwsh -NoProfile -File scripts/Invoke-Check.ps1         # CI checks
+powershell -NoProfile -File scripts/Invoke-Check.ps1   # same under 5.1
+pwsh -NoProfile -File scripts/Build-Package.ps1        # builds and verifies the package
 ```
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
+## License
 
 [MIT](LICENSE).

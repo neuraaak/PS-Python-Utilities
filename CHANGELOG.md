@@ -1,32 +1,39 @@
-# Journal des modifications
+# Changelog
 
-Toutes les modifications notables de ce projet sont consignées ici.
+All notable changes to this project are documented here.
 
-Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le
-projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Non publié]
+## [Unreleased]
+
+## [0.1.1] - 2026-12-23
+
+### Changed
+
+- `Invoke-CommandPool -ShowWindow`: the message shown in the console of a failed
+  job is now in English, like the rest of the repository.
 
 ## [0.1.0] - 2026-12-23
 
-Première version.
+First release.
 
-### Ajouté
+### Added
 
-- Détection de projet Python : `Get-PythonProjectFile` (`pyproject.toml`, à
-  défaut `uv.lock`), `Get-RequirementsFile` (`uv.lock`, à défaut
+- Python project detection: `Get-PythonProjectFile` (`pyproject.toml`, falling
+  back to `uv.lock`), `Get-RequirementsFile` (`uv.lock`, falling back to
   `requirements.txt`), `Get-PythonBuildScriptFile`,
   `Test-ValidVirtualEnvironment`.
-- Environnements virtuels : `Test-PythonProjectStatus`,
+- Virtual environments: `Test-PythonProjectStatus`,
   `Get-VirtualEnvironmentInfo`, `New-PythonVirtualEnvironment`,
-  `Update-PythonVirtualEnvironment`. Passe par `uv` s'il est installé, sinon
-  par `python -m venv` et `pip`.
-- Compilation par `build.py` : `Test-PythonBuildStatus`, `Get-PythonBuildInfo`,
+  `Update-PythonVirtualEnvironment`. Uses `uv` when it is installed, otherwise
+  `python -m venv` and `pip`.
+- Builds through `build.py`: `Test-PythonBuildStatus`, `Get-PythonBuildInfo`,
   `Invoke-PythonBuild`.
-- Planification sans exécution : `Get-PythonBuildCommand` et
-  `Get-PythonUpdateCommand` renvoient la commande à lancer.
-- `Invoke-CommandPool` : exécution parallèle de commandes `cmd.exe` sous
-  plafond de concurrence, résultats dans l'ordre d'entrée.
-- `Test-PythonAvailable`, `Test-UvAvailable`, `Get-DefaultExcludedFolders` et
+- Planning without execution: `Get-PythonBuildCommand` and
+  `Get-PythonUpdateCommand` return the command to run.
+- `Invoke-CommandPool`: parallel execution of `cmd.exe` commands under a
+  concurrency cap, with results in input order.
+- `Test-PythonAvailable`, `Test-UvAvailable`, `Get-DefaultExcludedFolders` and
   `Test-ShouldExcludeFolder`.
-- Windows PowerShell 5.1 et PowerShell 7+, Windows uniquement.
+- Windows PowerShell 5.1 and PowerShell 7+, Windows only.
