@@ -34,10 +34,6 @@ tests/                     Pester suite
 
 ## Installation
 
-> Not yet published to the PowerShell Gallery. In the meantime, import the
-> manifest from a clone:
-> `Import-Module .\PS-Python-Utilities\PS-Python-Utilities.psd1`.
-
 ```powershell
 Install-Module -Name PS-Python-Utilities -Scope CurrentUser
 Import-Module PS-Python-Utilities
